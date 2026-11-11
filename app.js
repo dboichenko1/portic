@@ -206,7 +206,52 @@ const EXTRA_QUOTES = [
   {t:'Копай внутри. Внутри источник блага, и он может бить всегда, если всегда копать.', r:'Марк Аврелий, Размышления 7.59'},
   {t:'Нигде человек не уединится спокойнее, чем в своей душе.', r:'Марк Аврелий, Размышления 4.3'},
   {t:'Душа окрашивается мыслями.', r:'Марк Аврелий, Размышления 5.16'},
-  {t:'Нигде не называй себя философом, а поступай по правилам философии.', r:'Эпиктет, Энхиридион 46'}
+  {t:'Нигде не называй себя философом, а поступай по правилам философии.', r:'Эпиктет, Энхиридион 46'},
+  {t:'Кто везде, тот нигде.', r:'Сенека, Письма к Луцилию 2'},
+  {t:'Беден не тот, у кого мало, а тот, кто хочет больше.', r:'Сенека, Письма к Луцилию 2'},
+  {t:'Обсуждай все с другом, но прежде реши, друг ли он тебе.', r:'Сенека, Письма к Луцилию 3'},
+  {t:'Перестанешь бояться, если перестанешь надеяться.', r:'Сенека, Письма к Луцилию 5'},
+  {t:'Ничто не радует меня, если знать это я буду лишь для себя.', r:'Сенека, Письма к Луцилию 6'},
+  {t:'Сходись с теми, кто сделает тебя лучше, и принимай тех, кого лучше можешь сделать ты.', r:'Сенека, Письма к Луцилию 7'},
+  {t:'Хочешь, чтобы тебя любили, люби.', r:'Сенека, Письма к Луцилию 9'},
+  {t:'Каждый день надо проживать так, будто он замыкает строй и завершает жизнь.', r:'Сенека, Письма к Луцилию 12'},
+  {t:'Философия не для показа: она строит душу, упорядочивает жизнь, указывает, что делать.', r:'Сенека, Письма к Луцилию 16'},
+  {t:'Мы умираем каждый день.', r:'Сенека, Письма к Луцилию 24'},
+  {t:'Менять надо душу, а не небо над головой.', r:'Сенека, Письма к Луцилию 28'},
+  {t:'Кто не знает, к какой гавани плывет, тому ни один ветер не попутный.', r:'Сенека, Письма к Луцилию 71'},
+  {t:'Жизнь как пьеса: важно не то, сколько она длится, а то, как сыграна.', r:'Сенека, Письма к Луцилию 77'},
+  {t:'Мы члены одного большого тела.', r:'Сенека, Письма к Луцилию 95'},
+  {t:'Кто каждый день завершает свою жизнь, тому не нужно больше времени.', r:'Сенека, Письма к Луцилию 101'},
+  {t:'Согласного судьба ведет, несогласного тащит.', r:'Сенека, Письма к Луцилию 107'},
+  {t:'Лучшее лекарство от гнева: отсрочка.', r:'Сенека, О гневе II.29'},
+  {t:'Жизнь длинна, если умеешь ею распорядиться.', r:'Сенека, О скоротечности жизни 2'},
+  {t:'Огонь испытывает золото, беда испытывает сильных.', r:'Сенека, О провидении 5'},
+  {t:'Не требуй, чтобы события шли как ты хочешь. Желай, чтобы они шли как идут, и будешь спокоен.', r:'Эпиктет, Энхиридион 8'},
+  {t:'Болезнь мешает телу, но не воле, если воля сама того не захочет.', r:'Эпиктет, Энхиридион 9'},
+  {t:'Никогда не говори «я потерял», говори «я вернул».', r:'Эпиктет, Энхиридион 11'},
+  {t:'Лучше умереть от голода без печали и страха, чем жить в изобилии и тревоге.', r:'Эпиктет, Энхиридион 12'},
+  {t:'Хочешь продвинуться, смирись с тем, что в глазах других выглядишь глупо.', r:'Эпиктет, Энхиридион 13'},
+  {t:'Хозяин каждого тот, кто распоряжается тем, чего он хочет или не хочет.', r:'Эпиктет, Энхиридион 14'},
+  {t:'Веди себя в жизни как на пиру: блюдо дошло до тебя, возьми скромно; прошло мимо, не удерживай.', r:'Эпиктет, Энхиридион 15'},
+  {t:'Ты актер в пьесе, какую назначил автор. Твое дело хорошо сыграть роль, а выбрать ее дело другого.', r:'Эпиктет, Энхиридион 17'},
+  {t:'Ты бы возмутился, если бы кто-то отдал твое тело первому встречному. А свою душу ты отдаешь любому, кто тебя заденет.', r:'Эпиктет, Энхиридион 28'},
+  {t:'У всякой вещи две рукояти: за одну ее можно нести, за другую нельзя.', r:'Эпиктет, Энхиридион 43'},
+  {t:'Признак продвигающегося: никого не порицает, никого не хвалит, ни на кого не жалуется.', r:'Эпиктет, Энхиридион 48'},
+  {t:'Веди меня, Зевс, и ты, судьба, куда назначено. Последую без колебаний.', r:'Эпиктет, Энхиридион 53'},
+  {t:'Ногу мою закуешь, а волю мою не одолеет даже Зевс.', r:'Эпиктет, Беседы I.1'},
+  {t:'Всякая привычка и способность укрепляется соответствующими делами.', r:'Эпиктет, Беседы II.18'},
+  {t:'Не свободен тот, кто не владеет собой.', r:'Эпиктет, фрагменты'},
+  {t:'Делай каждое дело так, будто оно последнее в жизни.', r:'Марк Аврелий, Размышления 2.5'},
+  {t:'Помни, как долго ты откладываешь и сколько раз уже упустил отпущенный срок.', r:'Марк Аврелий, Размышления 2.4'},
+  {t:'Каждый живет лишь настоящим, этим кратким мигом. Остальное прожито или неизвестно.', r:'Марк Аврелий, Размышления 3.10'},
+  {t:'Хочешь покоя, делай немногое.', r:'Марк Аврелий, Размышления 4.24'},
+  {t:'Будь как утес, о который разбиваются волны: он стоит, и вокруг него стихает вода.', r:'Марк Аврелий, Размышления 4.49'},
+  {t:'Утром, когда не хочется вставать, скажи себе: я встаю делать дело человека.', r:'Марк Аврелий, Размышления 5.1'},
+  {t:'Лучший способ отомстить: не уподобляться обидчику.', r:'Марк Аврелий, Размышления 6.6'},
+  {t:'Не тревожься о будущем: придешь к нему, если придется, с тем же разумом, что и сейчас.', r:'Марк Аврелий, Размышления 7.8'},
+  {t:'Совершенство характера: проживать каждый день как последний, без суеты, без оцепенения, без притворства.', r:'Марк Аврелий, Размышления 7.69'},
+  {t:'Если тебя мучит что-то внешнее, мучит не оно, а твое суждение о нем. А его ты можешь стереть.', r:'Марк Аврелий, Размышления 8.47'},
+  {t:'Себя мы любим больше всех, а чужое мнение о себе ценим выше своего.', r:'Марк Аврелий, Размышления 12.4'},
 ];
 
 const DEFAULT_PRINCIPLES = [
@@ -417,6 +462,8 @@ const state = {
   dictView: { q:'', open:null, confirmDel:null },
   wordShown: false,
   wordSeed: 0,
+  qsrc: lsGet('portik.v1.qsrc', null),
+  qsrcOff: lsGet('portik.v1.qsrcOff', false),
   visits: lsGet('portik.v1.visits', { days:[], best:0 }),
   showLevels: false,
   theme: lsGet('portik.v1.theme', 'auto'),
@@ -756,13 +803,25 @@ function timeBody(s){
 /* ---------- derived ---------- */
 function exerciseOfDay(){
   const pool = EX.filter(e => !e.flow);
-  return pool[(dayIdx() * 5 + 3) % pool.length];
+  return pool[dailyPick(pool.length, dayIdx(), 5)];
 }
-function quoteOfDay(){
+/* выбор на день: шаг взаимно простой с длиной списка, поэтому за один круг показывается все и ничего не повторяется */
+function dailyPick(len, day, salt){
+  if (len <= 1) return 0;
+  const g = (x, y) => y ? g(y, x % y) : x;
+  let a = Math.max(1, Math.round(len * 0.618)); while (g(a, len) !== 1) a++;
+  return ((a * day + salt) % len + len) % len;
+}
+function quotePool(){
   const seen = new Set(); const pool = [];
   EX.forEach(e => { if (e.quote && !seen.has(e.quote.t)) { seen.add(e.quote.t); pool.push(e.quote); } });
   EXTRA_QUOTES.forEach(q => { if (!seen.has(q.t)) { seen.add(q.t); pool.push(q); } });
-  return pool[(dayIdx() * 7) % pool.length];
+  DOCTRINES.forEach(d => { if (d.quote && !seen.has(d.quote.t)) { seen.add(d.quote.t); pool.push(d.quote); } });
+  return pool;
+}
+function quoteOfDay(){
+  const pool = quotePool();
+  return qShow(pool[dailyPick(pool.length, dayIdx(), 7)]);
 }
 function principleOfDay(){
   const list = state.principles.filter(p => p && p.trim());
@@ -1140,7 +1199,7 @@ function parseTxt(text, fname){
   const paras = blanks > lines.length * 0.15
     ? text.split(/\n\s*\n+/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean)
     : lines.map(l => l.trim()).filter(Boolean);
-  const isHead = p => p.length < 80 && /^(глава|часть|книга|пролог|эпилог|chapter|part|book|prologue|epilogue)(\s|$|[.:\d])|^[IVXLC]+\.?$/i.test(p);
+  const isHead = p => p.length < 80 && (/^(глава|часть|книга|пролог|эпилог|chapter|part|book|prologue|epilogue)(\s|$|[.:\d])|^[IVXLCХІ]+\.?$/i.test(p) || /^[а-яё]+\s+книга\.?$/i.test(p) || /^письмо\s+[IVXLCХС]+(\s|$|\.)/i.test(p));
   const chapters = []; let cur = null, n = 0;
   const flush = () => { if (cur && cur.parts.length) chapters.push({ title: cur.title, html: cur.parts.join('') }); };
   for (const p of paras){
@@ -1150,7 +1209,7 @@ function parseTxt(text, fname){
   }
   flush();
   if (!chapters.length) throw new Error('empty');
-  return { title: fname.replace(/\.txt$/i, ''), author:'', lang: detectLang(chapters), format:'TXT', chapters };
+  return { title: fname.replace(/\.(txt|zip)$/i, '').replace(/[_]+/g, ' ').replace(/\s*-?\s*royallib( com)?(\.com)?( txt)?\s*$/i, '').replace(/\s+/g, ' ').trim(), author:'', lang: detectLang(chapters), format:'TXT', chapters };
 }
 async function parseBookFile(file, onProgress){
   const name = file.name.toLowerCase();
@@ -1166,6 +1225,8 @@ async function parseBookFile(file, onProgress){
     const fb = z.names.find(n => n.toLowerCase().endsWith('.fb2'));
     if (fb) return parseFb2(decodeXml(await z.read(fb)), fb.split('/').pop());
     if (z.names.some(n => n.toLowerCase().endsWith('.opf'))) return parseEpub(buf, file.name);
+    const tx = z.names.find(n => n.toLowerCase().endsWith('.txt'));
+    if (tx) return parseTxt(decodeText(await z.read(tx)), file.name.replace(/\.zip$/i, ''));
   }
   throw new Error('format');
 }
@@ -1180,6 +1241,7 @@ async function addBookFile(file){
     state.books.unshift({ id, title: b.title, author: b.author, lang: b.lang, format: b.format, addedAt: Date.now(), openedAt: 0, lens: b.chapters.map(c => plainLen(c.html)), pos: { ch:0, frac:0 } });
     saveBooks();
     toast('Книга добавлена: ' + b.title);
+    setTimeout(() => refreshBookQuotes(), 50);
   } catch(e){
     const m = String(e && e.message);
     try { console.warn('book import', e); } catch (x) {}
@@ -1201,7 +1263,7 @@ function renderRead(){
   const books = state.books.slice().sort((a, b) => (b.openedAt || b.addedAt) - (a.openedAt || a.addedAt));
   const last = books.find(b => b.openedAt);
   let h = '<p class=\"sec-note\">EPUB, FB2, TXT и PDF на русском и английском. Книги хранятся только на этом устройстве. В английских книгах нажми на слово, чтобы добавить его в словарь.</p>'
-    + '<div class="lib-actions"><button class="btn primary" data-act="bookadd"' + (state.readBusy ? ' disabled' : '') + '>Загрузить книгу</button>' + (state.readBusy ? '<span class="lib-busy">Разбираю книгу' + (state.readBusyText ? ', ' + esc(state.readBusyText) : '') + '…</span>' : '') + '<input type="file" id="book-file" accept=".epub,.fb2,.zip,.txt,.pdf,application/epub+zip,text/plain,application/pdf" hidden></div>';
+    + '<div class="lib-actions"><button class="btn primary" data-act="bookadd"' + (state.readBusy ? ' disabled' : '') + '>Загрузить книгу</button>' + (state.readBusy ? '<span class="lib-busy">Разбираю книгу' + (state.readBusyText ? ', ' + esc(state.readBusyText) : '') + '…</span>' : '') + '</div>';
   if (last){
     const p = bookProgress(last);
     h += '<button class="continue" data-act="ropen" data-id="' + last.id + '"><span class="c-k">Продолжить</span><span class="c-t">' + esc(last.title) + '</span>' + (last.author ? '<span class="c-a">' + esc(last.author) + '</span>' : '') + '<span class="pbar"><i style="width:' + p + '%"></i></span><span class="c-p">' + p + '% прочитано</span></button>';
@@ -2111,6 +2173,8 @@ function homeConfBody(s){
   const wl = st.hasBirth ? 'w.html?t=life&birth=' + encodeURIComponent(state.time.birth) + '&life=' + state.time.lifeYears + '&wake=' + state.time.wakeHours + '&min=' + Math.round(st.W) : '';
   const wm = st.hasBirth ? 'w.html?t=memento&birth=' + encodeURIComponent(state.time.birth) + '&life=' + state.time.lifeYears : '';
   return '<p class="kicker">Портик</p><h1 class="s-title">Настройки</h1>'
+    + '<p class="s-h">Цитаты</p><p class="s-hint">' + (state.qsrc && state.qsrc.found ? 'Нашел в твоих книгах ' + state.qsrc.found + ' ' + plural(state.qsrc.found, 'цитату', 'цитаты', 'цитат') + ' из Эпиктета, Марка и Сенеки, они показываются в твоем переводе.' : 'Загрузи в библиотеку свои издания Эпиктета, Марка Аврелия или Сенеки, и цитаты будут показываться в твоем переводе.') + '</p>'
+    + '<div class="tiny-seg"><button data-act="qsrc" data-id="on" aria-pressed="' + !state.qsrcOff + '">Из моих книг</button><button data-act="qsrc" data-id="off" aria-pressed="' + !!state.qsrcOff + '">Пересказ Портика</button></div>'
     + '<p class="s-h">Тема</p><p class="s-hint">Свои, из PyCharm и VS Code. У читалки своя тема в «Аа».</p>' + themeGridHtml()
     + '<p class="s-h">Виджеты на главной</p><p class="s-hint">Что показывать и в каком порядке.</p>'
     + '<div>' + conf.order.map((id, i) => { const w = HOME_WIDGETS.find(x => x.id === id); const on = !conf.off.has(id); return '<div class="hrow"><span class="hn' + (on ? '' : ' off') + '">' + esc(w.name) + '</span><button data-act="homeon" data-id="' + id + '" aria-pressed="' + on + '" aria-label="Показывать">' + (on ? 'вкл' : 'выкл') + '</button><button data-act="homeup" data-id="' + id + '" aria-label="Выше"' + (i === 0 ? ' disabled' : '') + '>↑</button><button data-act="homedown" data-id="' + id + '" aria-label="Ниже"' + (i === conf.order.length - 1 ? ' disabled' : '') + '>↓</button></div>'; }).join('') + '</div>'
@@ -2565,7 +2629,7 @@ function harborBody(s){
   return '<p class="kicker">' + esc(isl ? isl.name : 'Пристань') + ', ' + esc(REL[h.rel].name) + '</p><h1 class="s-title">' + esc(h.name) + '</h1><p class="s-en">' + esc(h.era) + '</p>'
     + '<p class="s-p">' + esc(h.summary) + '</p>'
     + (h.who ? '<p class="s-h">Кто</p><p class="s-p" style="font-size:15px">' + esc(h.who) + '</p>' : '')
-    + (h.quote ? '<p class="s-quote">' + esc(h.quote.t) + '</p><p class="s-ref" style="margin-bottom:8px">' + esc(h.quote.r) + '</p>' : '') + noteBtn('noteharbor', h.id)
+    + (h.quote ? '<p class="s-quote">' + esc(qShow(h.quote).t) + '</p><p class="s-ref" style="margin-bottom:8px">' + esc(qShow(h.quote).r) + '</p>' : '') + noteBtn('noteharbor', h.id)
     + ol('Основные тезисы', h.theses)
     + ((h.terms && h.terms.length) ? '<p class="s-h">Ключевые понятия</p><ul class="s-ul">' + h.terms.map(t => '<li><b>' + esc(t[0]) + '</b>: ' + esc(t[1]) + '</li>').join('') + '</ul><div class="drow" style="margin-top:8px"><button class="btn ghost small" data-act="harborquizlet" data-id="' + h.id + '">Понятия в Quizlet</button></div>' : '')
     + ul('Что читать', h.texts)
@@ -2586,9 +2650,9 @@ async function dock(id){
 
 /* ---------- notes: мысль по цитате, упражнению, учению или пристани ---------- */
 function noteSrcQuote(q, title){ return { type:'quote', title: title || 'Цитата дня', text: q.t, ref: q.r }; }
-function noteSrcEx(ex){ return { type:'exercise', id: ex.id, title: ex.title, text: ex.quote ? ex.quote.t : ex.idea, ref: ex.quote ? ex.quote.r : ex.who + ', ' + ex.ref }; }
-function noteSrcDoctrine(d){ return { type:'doctrine', id: d.id, title: d.title, text: d.quote ? d.quote.t : d.short, ref: d.quote ? d.quote.r : d.term }; }
-function noteSrcHarbor(h){ return { type:'harbor', id: h.id, title: h.name, text: h.quote ? h.quote.t : h.summary, ref: h.quote ? h.quote.r : h.era }; }
+function noteSrcEx(ex){ const q = ex.quote ? qShow(ex.quote) : null; return { type:'exercise', id: ex.id, title: ex.title, text: q ? q.t : ex.idea, ref: q ? q.r : ex.who + ', ' + ex.ref }; }
+function noteSrcDoctrine(d){ const q = d.quote ? qShow(d.quote) : null; return { type:'doctrine', id: d.id, title: d.title, text: q ? q.t : d.short, ref: q ? q.r : d.term }; }
+function noteSrcHarbor(h){ const q = h.quote ? qShow(h.quote) : null; return { type:'harbor', id: h.id, title: h.name, text: q ? q.t : h.summary, ref: q ? q.r : h.era }; }
 function noteBtn(act, id){ return '<button class="notebtn" data-act="' + act + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + '>' + ICON.pen + 'Записать мысль</button>'; }
 function openNote(src){ pushSheet({ mode:'note', theme:'t-page', src, text:'' }); }
 function noteTitle(src){
@@ -2614,6 +2678,142 @@ async function saveNote(){
   await store.add(entry);
   toast('Мысль записана в дневник');
   renderMain();
+}
+
+/* ---------- цитаты по твоему изданию ----------
+   В коде только мои пересказы и ссылки вида «Энхиридион 1», «Размышления 4.17».
+   Если в библиотеке есть твой Эпиктет, Марк или Сенека, приложение находит это место в твоей книге
+   прямо на телефоне и показывает текст твоего перевода. Ничего не уходит в сеть. */
+const LS_QSRC = 'portik.v1.qsrc';
+const QAUTH = [
+  { key:'epictetus', ref:/эпиктет|энхиридион/i, book:/эпиктет|энхиридион|epikt|epict|enhiridion|enchiridion/i },
+  { key:'marcus', ref:/марк аврели|размышлени/i, book:/марк\S*\s*аврели|наедине\s*с\s*собой|размышлени|marcus|avreli|aurel/i },
+  { key:'seneca', ref:/сенек/i, book:/сенек|луцили|seneca|lucil/i }
+];
+const QSTOP = new Set('этого этот этой этом того тому только чтобы когда какой какая какие которые который которая потому разве будто всегда ничто ничего никто нечто себе себя тебе тебя твоих твоей своих своей своим своего более менее между после перед через также однако если тоже очень можно нужно надо есть было были будет быть'.split(' '));
+function qStems(t){ return new Set(String(t).toLowerCase().replace(/ё/g, 'е').match(/[а-яa-z]{4,}/g) ? String(t).toLowerCase().replace(/ё/g, 'е').match(/[а-яa-z]{4,}/g).filter(w => !QSTOP.has(w)).map(w => w.slice(0, 5)) : []); }
+function qScore(qs, text){ if (!qs.size) return 0; const ts = qStems(text); let n = 0; qs.forEach(w => { if (ts.has(w)) n++; }); return n / qs.size; }
+function qSentences(t){ return String(t).replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]+["»”)]*|[^.!?…]+$/g) || [String(t)]; }
+function qBestWindow(qs, text, maxLen){
+  /* якорь: предложение, больше всего похожее на цитату; к нему добавляем соседние, если они тоже про это */
+  const sents = qSentences(text).map(x => x.trim()).filter(Boolean);
+  if (text.length <= maxLen || sents.length < 2) return text.trim();
+  const sc = sents.map(x => qScore(qs, x));
+  let a = 0; sc.forEach((v, k) => { if (v > sc[a]) a = k; });
+  let lo = a, hi = a, len = sents[a].length;
+  while (true){
+    const nxt = hi + 1 < sents.length && sc[hi + 1] > 0 && len + sents[hi + 1].length <= maxLen ? hi + 1 : -1;
+    const prv = lo - 1 >= 0 && sc[lo - 1] > 0 && len + sents[lo - 1].length <= maxLen ? lo - 1 : -1;
+    if (nxt < 0 && prv < 0) break;
+    if (nxt >= 0 && (prv < 0 || sc[nxt] >= sc[prv])){ hi = nxt; len += sents[hi].length; } else { lo = prv; len += sents[lo].length; }
+  }
+  return sents.slice(lo, hi + 1).join(' ');
+}
+function qParas(html){ const d = document.createElement('div'); d.innerHTML = html; return [...d.querySelectorAll('p')].map(p => p.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean); }
+const ROMAN = n => { const m = [[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; let s = ''; for (const [v, r] of m){ while (n >= v){ s += r; n -= v; } } return s; };
+const ORD = ['', 'перв', 'втор', 'трет', 'четв', 'пят', 'шест', 'седьм', 'восьм', 'девят', 'десят', 'одиннадцат', 'двенадцат'];
+function qRefNums(r){ const m = /(\d+)(?:[.,](\d+))?/.exec(String(r).replace(/^[^,]*,\s*/, '')); return m ? [Number(m[1]), m[2] ? Number(m[2]) : null] : [null, null]; }
+function qLocate(book, auth, q){
+  const qs = qStems(q.t); const [a, b] = qRefNums(q.r);
+  const chapters = book.chapters || [];
+  let cand = null;
+  if (auth === 'marcus' && a && b){
+    const ord = ORD[a] || '';
+    const ch = chapters.find(c => { const t = (c.title || '').toLowerCase().replace(/ё/g, 'е'); if (!/книг/.test(t)) return false; return (ord && t.includes(ord)) || new RegExp('(^|\\s)(' + a + '|' + ROMAN(a) + ')(\\s|$|\\.)', 'i').test(t); });
+    if (ch){
+      const ps = qParas(ch.html); const start = new RegExp('^' + b + '(\\s*[.)])?\\s+\\S'), next = /^\d+(\s*[.)])?\s+\S/;
+      const i0 = ps.findIndex(x => start.test(x));
+      if (i0 >= 0){ const parts = [ps[i0].replace(/^\d+(\s*[.)])?\s+/, '')]; for (let i = i0 + 1; i < ps.length && !next.test(ps[i]); i++) parts.push(ps[i]); cand = parts.join(' '); }
+    }
+  }
+  if (!cand && auth === 'epictetus' && a){
+    const lat = t => String(t || '').trim().replace(/\.$/, '').toUpperCase().replace(/Х/g, 'X').replace(/І/g, 'I');
+    const fromRoman = r => { const v = { I:1, V:5, X:10, L:50, C:100 }; let n = 0; for (let k = 0; k < r.length; k++){ const c = v[r[k]], d = v[r[k + 1]] || 0; if (!c) return 0; n += c < d ? -c : c; } return n; };
+    /* в изданиях с комментарием главы I, II, III... идут дважды: берем первый проход, пока номера растут */
+    /* проходы I, II, III... бывают у предисловия, у самого текста и у комментария: берем тот, где больше всего параграфов §, при равенстве самый длинный */
+    const runs = []; let cur = null;
+    for (const c of chapters){
+      const t = lat(c.title); const n = /^[IVXLC]+$/.test(t) ? fromRoman(t) : 0;
+      if (!n) continue;
+      if (n === 1){ cur = [{ n, c }]; runs.push(cur); continue; }
+      if (cur && n > cur[cur.length - 1].n) cur.push({ n, c }); else cur = null;
+    }
+    const weight = r => r.reduce((k, x) => k + (x.c.html.match(/<p>§/g) || []).length, 0) * 1000 + r.length;
+    const run = runs.sort((x, y) => weight(y) - weight(x))[0] || [];
+    let hit = run.find(x => x.n === a);
+    if (!hit){
+      /* если заголовок главы потерялся при оцифровке, ее текст обычно приклеен к предыдущей */
+      let best = null;
+      run.filter(x => Math.abs(x.n - a) <= 1).forEach(x => qParas(x.c.html).forEach(p => { const sc = qScore(qs, p); if (!best || sc > best.sc) best = { sc, p }; }));
+      if (best && best.sc >= 0.25) cand = best.p.replace(/^§\s*\d+\.?\s*/, '');
+    }
+    if (hit){
+      const ps = qParas(hit.c.html).filter(x => lat(x) !== ROMAN(a));
+      const strip = x => x.replace(/^§\s*\d+\.?\s*/, '');
+      if (b){ const p = ps.find(x => new RegExp('^§\\s*' + b + '\\.').test(x)); if (p) cand = strip(p); }
+      if (!cand && ps.length === 1) cand = strip(ps[0]);
+      if (!cand && ps.length){ let best = null; ps.forEach(x => { const sc = qScore(qs, x); if (!best || sc > best.sc) best = { sc, x }; }); if (best) cand = strip(best.x); }
+    }
+  }
+  if (!cand && auth === 'seneca' && a && /луцил/i.test(q.r)){
+    /* письма: «Письмо XCI» как заголовок главы или строка текста; берем текст до следующего письма */
+    const lat = t => t.replace(/[ХхХ]/g, 'X').replace(/[Іі]/g, 'I').replace(/[Сс]/g, 'C');
+    const head = new RegExp('^письмо\\s+' + ROMAN(a) + '(\\s|$|\\.)', 'i'), anyHead = /^письмо\s+[IVXLC]+(\s|$|\.)/i;
+    const flat = [];
+    chapters.forEach(c => { flat.push({ t: lat(c.title || ''), title: true }); qParas(c.html).forEach(x => flat.push({ t: x, title: false })); });
+    const i0 = flat.findIndex(x => head.test(lat(x.t)));
+    if (i0 >= 0){
+      const body = [];
+      for (let i = i0 + 1; i < flat.length; i++){ if (anyHead.test(lat(flat[i].t))) break; if (!flat[i].title && !/^\d{1,3}\s/.test(flat[i].t)) body.push(flat[i].t); }
+      let best = null;
+      body.forEach(x => { const w = qBestWindow(qs, x, 420); const sc = qScore(qs, w); if (!best || sc > best.sc) best = { sc, w }; });
+      if (best && best.sc >= 0.25) cand = best.w;
+    }
+  }
+  if (!cand){
+    let best = null;
+    chapters.forEach(c => qParas(c.html).forEach(x => { if (x.length < 25) return; const w = qBestWindow(qs, x, 420); const sc = qScore(qs, w); if (!best || sc > best.sc) best = { sc, w }; }));
+    if (best && best.sc >= 0.5) cand = best.w;
+  }
+  if (!cand) return null;
+  cand = qBestWindow(qs, cand.replace(/^§\s*\d+\.?\s*/, '').replace(/\(\d{1,3}\)\s*/g, '').replace(/([.,;:!?»…])\d{1,3}(?=\s|$)/g, '$1'), 420).replace(/^\[?[«"“]+|[»"”]+\]?$/g, '').trim();
+  return cand.length >= 12 ? cand : null;
+}
+function qShow(q){
+  if (!q || state.qsrcOff) return q;
+  const c = (state.qsrc && state.qsrc.map) ? state.qsrc.map[q.t] : null;
+  return c ? { t: c.t, r: q.r + ' (' + c.b + ')', orig: q.t } : q;
+}
+function allQuotes(){
+  const out = [], seen = new Set(); const add = q => { if (q && q.t && !seen.has(q.t)){ seen.add(q.t); out.push(q); } };
+  EX.forEach(e => add(e.quote)); EXTRA_QUOTES.forEach(add); DOCTRINES.forEach(d => add(d.quote)); HARBORS.forEach(h => add(h.quote));
+  return out;
+}
+function qBooksFor(){ const res = {}; QAUTH.forEach(a => { res[a.key] = state.books.filter(b => a.book.test((b.title || '') + ' ' + (b.author || ''))).map(b => b.id); }); return res; }
+let qBusy = false, qAgain = false;
+async function refreshBookQuotes(force){
+  if (qBusy){ qAgain = true; return; } const byAuth = qBooksFor();
+  const sig = JSON.stringify(byAuth);
+  if (!force && state.qsrc && state.qsrc.sig === sig) return;
+  const ids = [...new Set(Object.values(byAuth).flat())];
+  if (!ids.length){ state.qsrc = { sig, map:{} }; lsSet(LS_QSRC, state.qsrc); return; }
+  qBusy = true;
+  try {
+    const books = {}; for (const id of ids){ try { books[id] = await IDB.get(id); } catch(e){} }
+    const map = {}; let found = 0;
+    for (const q of allQuotes()){
+      if (/пересказ|у цицерона|у стобея|беседы/i.test(q.r)) continue;
+      const a = QAUTH.find(x => x.ref.test(q.r)); if (!a) continue;
+      for (const id of byAuth[a.key] || []){
+        const bk = books[id]; if (!bk) continue;
+        const t = qLocate(bk, a.key, q);
+        if (t){ map[q.t] = { t, b: bk.title || 'твое издание' }; found++; break; }
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    state.qsrc = { sig, map, found, at: Date.now() }; lsSet(LS_QSRC, state.qsrc);
+    renderMain();
+  } finally { qBusy = false; if (qAgain){ qAgain = false; setTimeout(() => refreshBookQuotes(true), 0); } }
 }
 
 /* ---------- render: main ---------- */
@@ -2763,7 +2963,7 @@ function renderJournal(){
     + '<p class="sec-note">Все хранится только в этом браузере, на сервер ничего не уходит. Раз в неделю сохраняй копию и клади ее в приватный репозиторий.</p>'
     + '<div class="actions-inline"><button class="btn primary" data-act="export">Сохранить копию</button><button class="btn ghost" data-act="import">Загрузить копию</button></div>'
     + '<p class="fine" id="storage-info"></p>'
-    + '<input type="file" id="import-file" accept="application/json,.json" hidden>';
+    ;
 }
 async function fillStorageInfo(){
   const el = document.getElementById('storage-info'); if (!el) return;
@@ -2775,6 +2975,7 @@ async function fillStorageInfo(){
   } catch(e){ el.textContent = ''; }
 }
 function widgetSummary(){
+  const qsrc = {}; if (!state.qsrcOff && state.qsrc && state.qsrc.map) Object.keys(state.qsrc.map).forEach(k => { qsrc[k.slice(0, 60)] = state.qsrc.map[k]; });
   const x = xpData(); const last = state.books.slice().sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0)).find(b => b.openedAt);
   return {
     generatedAt: Date.now(), xp: x.total, level: x.level, levelName: x.name, next: x.next, frac: x.frac,
@@ -2784,7 +2985,8 @@ function widgetSummary(){
     principles: state.principles.filter(p => p && p.trim()),
     words: state.dict.slice(-40).map(w => ({ term: w.term, tr: w.tr || '', def: (w.def || '').slice(0, 120), ctx: (w.ctx || '').slice(0, 160) })),
     dictCount: state.dict.length, lastBook: last ? { title: last.title, progress: bookProgress(last) } : null,
-    harbors: voyage().visited.size, badges: BADGES.filter(b => b.ok()).length
+    harbors: voyage().visited.size, badges: BADGES.filter(b => b.ok()).length, qsrc,
+    birth: state.time.birth || '', lifeYears: state.time.lifeYears, wakeHours: state.time.wakeHours, wasteAvg: (() => { try { return Math.round(timeStats().W || 0); } catch (e) { return 0; } })()
   };
 }
 function exportData(){
@@ -2959,7 +3161,8 @@ function introBody(st){
   let h = '<p class="kicker">'+esc(st.kicker)+'</p><h1 class="s-title">'+esc(st.title)+'</h1>';
   if (st.en) h += '<p class="s-en">'+esc(st.en)+'</p>';
   if (st.ex) h += '<div class="s-meta"><span><span class="n">'+esc(discLabel(st.ex.disc))+'</span>'+esc(st.ex.disc.slice().sort().map(n => DISC[n].name).join(', '))+'</span><span>'+esc(st.ex.time)+'</span></div>';
-  if (st.quote) h += '<p class="s-quote">'+esc(st.quote.t)+'</p><p class="s-ref">'+esc(st.quote.r)+'</p>';
+  const sq = st.quote ? qShow(st.quote) : null;
+  if (sq) h += '<p class="s-quote">'+esc(sq.t)+'</p><p class="s-ref">'+esc(sq.r)+'</p>';
   else h += '<div style="height:18px"></div>';
   if (st.idea) h += '<p class="s-idea">'+esc(st.idea)+'</p>';
   if (st.list && st.list.length) h += '<ol class="steps">'+st.list.map(x => '<li><span>'+esc(x)+'</span></li>').join('')+'</ol>';
@@ -3048,7 +3251,7 @@ function sheetBody(s){
     const d = DOCMAP[s.id];
     const body = '<p class="kicker">Учение</p><h1 class="s-title">'+esc(d.title)+'</h1><p class="s-en">'+esc(d.term)+'</p>'
       + '<p class="s-h">Как учили древние</p><p class="s-p">'+esc(d.ancient)+'</p>'
-      + '<p class="s-quote">'+esc(d.quote.t)+'</p><p class="s-ref" style="margin-bottom:8px">'+esc(d.quote.r)+'</p>' + noteBtn('notedoc', d.id)
+      + '<p class="s-quote">'+esc(qShow(d.quote).t)+'</p><p class="s-ref" style="margin-bottom:8px">'+esc(qShow(d.quote).r)+'</p>' + noteBtn('notedoc', d.id)
       + '<p class="s-h">Что отбросить</p><p class="s-drop">'+esc(d.drop)+'</p>'
       + '<p class="s-h">Как перечитать сегодня</p><p class="s-p">'+esc(d.modern)+'</p>'
       + '<p class="s-h">На что опирается</p><ul class="s-ul">'+d.science.map(x => '<li>'+esc(x)+'</li>').join('')+'</ul>'
@@ -3166,7 +3369,7 @@ async function onAct(b){
     if (state.confirmBook !== id){ state.confirmBook = id; return renderMain(); }
     state.confirmBook = null;
     try { await IDB.del(id); } catch(e){}
-    state.books = state.books.filter(b => b.id !== id); state.books.forEach(b => { if (b.pair && b.pair.id === id) delete b.pair; }); saveBooks(); toast('Книга удалена'); return renderMain();
+    state.books = state.books.filter(b => b.id !== id); state.books.forEach(b => { if (b.pair && b.pair.id === id) delete b.pair; }); saveBooks(); setTimeout(() => refreshBookQuotes(), 50); toast('Книга удалена'); return renderMain();
   }
   if (act === 'pairlink'){
     const a = (document.getElementById('pair-a') || {}).value, b2 = (document.getElementById('pair-b') || {}).value;
@@ -3198,6 +3401,7 @@ async function onAct(b){
   if (act === 'notefree') return openNote({ type:'free', title:'', text:'', ref:'' });
   if (act === 'notesave') return saveNote();
   if (act === 'jfilter'){ state.journalFilter = id; return renderMain(); }
+  if (act === 'qsrc'){ state.qsrcOff = id === 'off'; lsSet('portik.v1.qsrcOff', state.qsrcOff); renderMain(); return renderSheet(true); }
   if (act === 'homeconf') return pushSheet({ mode:'home', theme:'t-page' });
   if (act === 'theme'){ state.theme = id; lsSet(LS_THEME, id); applyTheme(); return renderSheet(true); }
   if (act === 'dock') return dock(id);
@@ -3362,7 +3566,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.id === 'pick' && state.sheet){ state.sheet.answers[el.dataset.key] = el.value; saveDraft(); renderSheet(); }
-  if (el.id === 'book-file' && el.files && el.files[0]){ const f = el.files[0]; el.value = ''; addBookFile(f); return; }
+  if (el.id === 'book-file' && el.files && el.files[0]){ const fs = [...el.files]; el.value = ''; (async () => { for (const f of fs) await addBookFile(f); })(); return; }
   if (el.id === 'import-file' && el.files && el.files[0]){ const f = el.files[0]; el.value = ''; importFile(f); return; }
   if (el.id === 'pair-a'){ state.pairA = el.value; return; }
   if (el.id === 'pair-b'){ state.pairB = el.value; return; }
@@ -3379,7 +3583,42 @@ if (DATA_FIXED){ lsSet(LS_ENTRIES, state.entries); saveBooks(); saveDict(); save
 applyTheme();
 recordVisit();
 renderMain();
+/* файловые поля живут вне перерисовок: иначе фоновая перерисовка может подменить поле, пока открыт выбор файла */
+[['book-file', '.epub,.fb2,.zip,.txt,.pdf,application/epub+zip,text/plain,application/pdf'], ['import-file', 'application/json,.json']].forEach(([id, accept]) => {
+  if (document.getElementById(id)) return;
+  const el = document.createElement('input'); el.type = 'file'; el.id = id; el.accept = accept; el.hidden = true; if (id === 'book-file') el.multiple = true; document.body.appendChild(el);
+});
 window.__portikBooted = true;
+/* книги из папки books/ рядом с сайтом подтягиваются сами, без ручной загрузки */
+async function autoImportBooks(){
+  if (/\.github\.io$/i.test(location.hostname)) return; /* на GitHub Pages книг нет и быть не должно */
+  let list = [];
+  try { const r = await fetch('books/books.json', { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); list = Array.isArray(j.files) ? j.files.filter(f => typeof f === 'string' && f && !f.includes('..')) : []; } catch (e) { return; }
+  /* помним имя и размер: если файл в папке заменили, старую книгу убираем и грузим новую */
+  const raw = lsGet('portik.v1.autobooks', {});
+  const done = Array.isArray(raw) ? Object.fromEntries(raw.map(n => [n, -1])) : (raw && typeof raw === 'object' ? raw : {});
+  const save = () => lsSet('portik.v1.autobooks', done);
+  let added = 0;
+  for (const name of list){
+    try {
+      const r = await fetch('books/' + encodeURIComponent(name), { cache: 'no-store' });
+      if (!r.ok) continue;
+      const blob = await r.blob();
+      if (done[name] === blob.size || (done[name] === -1 && state.books.some(x => x.auto === name))) continue;
+      const old = state.books.filter(x => x.auto === name);
+      if (old.length){ for (const o of old){ try { await IDB.del(o.id); } catch(e){} } state.books = state.books.filter(x => x.auto !== name); saveBooks(); }
+      const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+      const b = await parseBookFile(file);
+      if (state.books.some(x => x.title === b.title && x.format === b.format && x.auto !== name)){ done[name] = blob.size; save(); continue; }
+      const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await IDB.put({ id, title: b.title, author: b.author, lang: b.lang, format: b.format, chapters: b.chapters, addedAt: Date.now() });
+      state.books.unshift({ id, title: b.title, author: b.author, lang: b.lang, format: b.format, addedAt: Date.now(), openedAt: 0, lens: b.chapters.map(c => plainLen(c.html)), pos: { ch:0, frac:0 }, auto: name });
+      saveBooks(); done[name] = blob.size; save(); added++;
+    } catch (e) { try { console.warn('auto book', name, e); } catch (x) {} }
+  }
+  if (added){ toast('Подтянул книги из папки: ' + added); renderMain(); refreshBookQuotes(true).catch(() => {}); }
+}
+setTimeout(() => { autoImportBooks().catch(() => {}).then(() => refreshBookQuotes()).catch(() => {}); }, 400);
 store.connect();
 startExpTicker();
 startLiveTicker();

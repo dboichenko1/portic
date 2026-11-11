@@ -12,10 +12,13 @@
 //   word       слово дня из твоего словаря
 //   principle  принцип дня из цитадели
 
+// Экран блокировки: те же параметры работают в виджетах Scriptable на экране блокировки.
+//   прямоугольный: текст в 2-3 строки; круглый: кольцо прогресса (life, memento, level, exp, today);
+//   строка над часами: одна фраза.
 const SITE_RAW = 'https://ник.github.io/portik/'; // впиши адрес своего Портика
 /* берем только адрес сайта: без ?параметров, #якоря и имени файла вроде w.html или index.html */
 const SITE = SITE_RAW.trim().replace(/[?#].*$/, '').replace(/\/[^\/]*\.[a-z0-9]+$/i, '').replace(/\/+$/, '') + '/';
-const VERSION = 'виджет v5';
+const VERSION = 'виджет v8';
 
 const param = (args.widgetParameter || 'quote').trim();
 const parts = param.split(':');
@@ -32,6 +35,13 @@ const serif = size => new Font('Georgia', size);
 const serifItalic = size => new Font('Georgia-Italic', size);
 
 function dayIdx(){ const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
+/* выбор на день: шаг взаимно простой с длиной списка, поэтому за один круг показывается все и ничего не повторяется */
+function dailyPick(len, day, salt){
+  if (len <= 1) return 0;
+  const g = (x, y) => y ? g(y, x % y) : x;
+  let a = Math.max(1, Math.round(len * 0.618)); while (g(a, len) !== 1) a++;
+  return ((a * day + salt) % len + len) % len;
+}
 function plural(n, a, b, c){ const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return a; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return b; return c; }
 function fmtNum(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 function fmtDec(n){ return String(Math.round(n * 10) / 10).replace('.', ','); }
@@ -116,17 +126,96 @@ function bar(frac, color){
 function stale(d){ const k = d && d.exportedAt ? String(d.exportedAt).slice(0, 10) : ''; return k && k !== todayKey() ? ' по копии от ' + k.slice(8, 10) + '.' + k.slice(5, 7) : ''; }
 
 const dataKinds = ['quote', 'exercise', 'virtue', 'doctrine', 'harbor'];
+/* если в копии Портика есть цитаты по твоему изданию, цитата дня берется оттуда */
+function swapEdition(q, map){ const c = map && map[q.t.slice(0, 60)]; return c ? { t: c.t, r: q.r + ' (' + c.b + ')' } : q; }
+async function ownEdition(q){ try { const B = await loadBackup(); return B && B.summary && B.summary.qsrc ? swapEdition(q, B.summary.qsrc) : q; } catch (e) { return q; } }
 const backupKinds = ['level', 'exp', 'today', 'word', 'principle'];
+const ACC = /^accessory/.test(fam);
 
-if (dataKinds.includes(kind)){
+/* ---------- экран блокировки ---------- */
+function lifeNums(){
+  const b = parseDate(parts[1]); if (!b) return null;
+  const L = Math.max(40, Math.min(110, Number(parts[2]) || 80));
+  const now = new Date(); const ageDays = (now - b) / 86400000, ageYears = ageDays / 365.25;
+  let y = now.getFullYear() - b.getFullYear(), m = now.getMonth() - b.getMonth(); if (now.getDate() < b.getDate()) m--; if (m < 0){ y--; m += 12; }
+  const total = L * 52, lived = Math.min(total, Math.floor(ageYears * 52));
+  return { y, m, L, ageDays, total, lived, rem: total - lived, frac: lived / total };
+}
+function initials(t){ return String(t || '').replace(/[«»"“”.,:]/g, '').trim().slice(0, 1).toUpperCase() || '·'; }
+function accModel(kind, D, B){
+  const S = B && B.summary;
+  const need = t => ({ inline: t, title: 'Портик', lines: [t], ring: { frac: 0, big: '?', label: 'нет данных' } });
+  if (kind === 'quote'){ if (!D) return need('нет данных'); const q = B && B.summary && B.summary.qsrc ? swapEdition(D.quotes[dailyPick(D.quotes.length, dayIdx(), 7)], B.summary.qsrc) : D.quotes[dailyPick(D.quotes.length, dayIdx(), 7)]; return { inline: q.t, title: null, lines: [q.t], small: q.r, ring: { frac: 0, big: initials(q.r), label: 'цитата' } }; }
+  if (kind === 'exercise'){ if (!D) return need('нет данных'); const e = D.exs[dailyPick(D.exs.length, dayIdx(), 5)]; return { inline: 'Упр.: ' + e.title, title: 'Упражнение дня', lines: [e.title], small: e.who, ring: { frac: 0, big: initials(e.title), label: 'упр.' } }; }
+  if (kind === 'virtue'){ if (!D) return need('нет данных'); const v = D.virtues[dayIdx() % D.virtues.length]; const sb = v.sub[Math.floor(dayIdx() / 4) % v.sub.length]; return { inline: 'Грань дня: ' + v.name, title: 'Грань дня', lines: [v.name + ', ' + sb.name.toLowerCase()], small: sb.modern, ring: { frac: 0.25 * (D.virtues.indexOf(v) + 1), big: initials(v.name), label: v.name.toLowerCase() } }; }
+  if (kind === 'doctrine'){ if (!D) return need('нет данных'); const d = D.doctrines[dayIdx() % D.doctrines.length]; return { inline: d.title, title: d.title, lines: [d.short], ring: { frac: 0, big: initials(d.title), label: 'учение' } }; }
+  if (kind === 'harbor'){ if (!D) return need('нет данных'); const h = D.harbors[(dayIdx() * 11) % D.harbors.length]; return { inline: 'Пристань: ' + h.name, title: h.name, lines: [h.theses[dayIdx() % Math.max(1, h.theses.length)] || h.summary], ring: { frac: 0, big: initials(h.name), label: 'пристань' } }; }
+  if (kind === 'ritual'){ const ev = new Date().getHours() >= 15; return { inline: ev ? 'Вечер: что сделал хорошо?' : 'Утро: что может пойти не так?', title: ev ? 'Вечерний разбор' : 'Утренняя подготовка', lines: ev ? ['Что сделал хорошо?', 'Где оступился?'] : ['Что может пойти не так?', 'Что в моей власти?'], ring: { frac: new Date().getHours() / 24, big: ev ? 'В' : 'У', label: ev ? 'вечер' : 'утро' } }; }
+  if (kind === 'life' || kind === 'memento'){
+    const n = lifeNums(); if (!n) return need('нет даты рождения');
+    const age = n.y + ' ' + plural(n.y, 'год', 'года', 'лет') + (n.m ? ' ' + n.m + ' мес' : '');
+    if (kind === 'life') return { inline: age + ', прожито ' + Math.round(n.frac * 100) + '%', title: 'Жизнь в неделях', lines: [fmtNum(n.lived) + ' из ' + fmtNum(n.total) + ' недель'], bar: n.frac, ring: { frac: n.frac, big: Math.round(n.frac * 100) + '%', label: 'жизни' } };
+    return { inline: 'Memento mori: ' + fmtNum(n.ageDays) + ' дн.', title: 'Memento mori', lines: [fmtNum(n.ageDays) + ' ' + plural(Math.floor(n.ageDays), 'день прожит', 'дня прожито', 'дней прожито'), 'впереди ' + fmtNum(n.rem) + ' ' + plural(n.rem, 'неделя', 'недели', 'недель')], ring: { frac: n.frac, big: n.rem > 9999 ? Math.round(n.rem / 1000) + 'к' : String(n.rem), label: 'недель' } };
+  }
+  if (!S) return need('нет копии');
+  if (kind === 'level') return { inline: 'Ур. ' + S.level + ', серия ' + S.streak + ' дн.', title: S.levelName, lines: [S.xp + ' XP, уровень ' + S.level, 'серия ' + S.streak + ' ' + plural(S.streak, 'день', 'дня', 'дней')], bar: S.frac, ring: { frac: S.frac, big: String(S.level), label: 'уровень' } };
+  if (kind === 'today') return { inline: 'Серия ' + S.streak + ', пустое ' + fmtMin(S.wasteDay === todayKey() ? S.todayWaste : 0), title: 'Портик', lines: ['серия ' + S.streak + ', уровень ' + S.level, 'пустое сегодня ' + fmtMin(S.wasteDay === todayKey() ? S.todayWaste : 0)], ring: { frac: Math.min(1, S.streak / 30), big: String(S.streak), label: 'дней' } };
+  if (kind === 'exp'){
+    const e = (S.exps || [])[0];
+    if (!e) return { inline: 'Экспериментов нет', title: 'Эксперименты', lines: ['активных нет'], ring: { frac: 0, big: '0', label: 'эксп.' } };
+    const days = e.type === 'avoid' ? Math.floor((Date.now() - e.anchor) / 86400000) : e.streak;
+    const frac = e.target ? Math.min(1, (e.type === 'avoid' ? Math.max(e.okDays, (Date.now() - e.anchor) / 86400000) : e.okDays) / e.target) : 0;
+    return { inline: e.title + ': ' + (e.type === 'avoid' ? fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak), title: e.title, lines: [e.type === 'avoid' ? 'держусь ' + fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak + ' ' + plural(e.streak, 'день', 'дня', 'дней')], bar: e.target ? frac : null, ring: { frac, big: String(days), label: 'дней' } };
+  }
+  if (kind === 'word'){ const ws = (S.words || []).filter(x => x.term); if (!ws.length) return need('словарь пуст'); const x = ws[(dayIdx() * 13) % ws.length]; return { inline: x.term + ': ' + (x.tr || ''), title: x.term, lines: [x.tr || x.def || ''], ring: { frac: 0, big: initials(x.term), label: 'слово' } }; }
+  if (kind === 'principle'){ const ps = (S.principles || []).filter(Boolean); if (!ps.length) return need('принципов нет'); const pr = ps[dayIdx() % ps.length]; return { inline: pr, title: null, lines: [pr], ring: { frac: 0, big: 'П', label: 'принцип' } }; }
+  return need('параметр?');
+}
+function ringImage(frac, big, label){
+  const size = 72, c = size / 2, r = size / 2 - 4;
+  const ctx = new DrawContext(); ctx.size = new Size(size, size); ctx.opaque = false; ctx.respectScreenScale = true;
+  const arc = to => { const p = new Path(); const n = Math.max(2, Math.ceil(to * 72)); const pts = []; for (let i = 0; i <= n; i++){ const a = -Math.PI / 2 + 2 * Math.PI * to * i / n; pts.push(new Point(c + r * Math.cos(a), c + r * Math.sin(a))); } p.addLines(pts); return p; };
+  ctx.setLineWidth(5);
+  ctx.setStrokeColor(new Color('#FFFFFF', 0.28)); ctx.addPath(arc(1)); ctx.strokePath();
+  if (frac > 0.005){ ctx.setStrokeColor(new Color('#FFFFFF', 1)); ctx.addPath(arc(Math.min(1, frac))); ctx.strokePath(); }
+  ctx.setTextColor(new Color('#FFFFFF', 1)); ctx.setTextAlignedCenter();
+  ctx.setFont(Font.boldSystemFont(big.length > 3 ? 15 : 20)); ctx.drawTextInRect(big, new Rect(4, c - 15, size - 8, 22));
+  ctx.setFont(Font.systemFont(9)); ctx.setTextColor(new Color('#FFFFFF', 0.85)); ctx.drawTextInRect(label, new Rect(8, c + 7, size - 16, 12));
+  return ctx.getImage();
+}
+function renderAcc(m){
+  if (fam === 'accessoryInline'){ const t = w.addText(m.inline || ''); t.lineLimit = 1; t.minimumScaleFactor = 0.6; return; }
+  if (fam === 'accessoryCircular'){
+    w.addAccessoryWidgetBackground = true; w.setPadding(0, 0, 0, 0);
+    const img = w.addImage(ringImage(m.ring.frac || 0, m.ring.big || '', m.ring.label || '')); img.centerAlignImage();
+    return;
+  }
+  w.setPadding(2, 4, 2, 4);
+  if (m.title){ const t = w.addText(m.title); t.font = Font.semiboldSystemFont(13); t.lineLimit = 1; t.minimumScaleFactor = 0.7; }
+  (m.lines || []).forEach((ln, i) => { const t = w.addText(ln); t.font = Font.systemFont(m.title ? 12 : 13); t.lineLimit = m.title ? 2 : 3; t.minimumScaleFactor = 0.65; });
+  if (m.bar != null){
+    w.addSpacer(3);
+    const W = 150, H = 5, ctx = new DrawContext(); ctx.size = new Size(W, H); ctx.opaque = false; ctx.respectScreenScale = true;
+    ctx.setFillColor(new Color('#FFFFFF', 0.28)); ctx.fillRect(new Rect(0, 0, W, H));
+    ctx.setFillColor(new Color('#FFFFFF', 1)); ctx.fillRect(new Rect(0, 0, Math.max(2, Math.round(W * Math.min(1, m.bar))), H));
+    const img = w.addImage(ctx.getImage()); img.leftAlignImage();
+  } else if (m.small){ const t = w.addText(m.small); t.font = Font.systemFont(10); t.lineLimit = 1; t.minimumScaleFactor = 0.7; t.textOpacity = 0.75; }
+}
+
+if (ACC){
+  const D = dataKinds.includes(kind) ? await loadData() : null;
+  const B = (backupKinds.includes(kind) || kind === 'quote') ? await loadBackup() : null;
+  renderAcc(accModel(kind, D, B));
+} else if (dataKinds.includes(kind)){
   const D = await loadData();
   if (!D){ noData('Не удалось взять данные с сайта'); }
   else if (kind === 'quote'){
-    const q = D.quotes[(dayIdx() * 7) % D.quotes.length];
+    let q = D.quotes[dailyPick(D.quotes.length, dayIdx(), 7)];
+    q = await ownEdition(q);
     w.url = SITE + '#note';
     kicker('Цитата дня'); big(q.t, fam === 'small' ? 15 : fam === 'medium' ? 18 : 24, fam === 'small' ? 6 : fam === 'medium' ? 5 : 10); w.addSpacer(8); cite(q.r);
   } else if (kind === 'exercise'){
-    const e = D.exs[(dayIdx() * 5 + 3) % D.exs.length];
+    const e = D.exs[dailyPick(D.exs.length, dayIdx(), 5)];
     w.url = SITE + '#note-ex';
     kicker('Упражнение дня'); big(e.title, fam === 'small' ? 16 : 22, 2); small(e.who + ', ' + e.ref, 1);
     if (fam !== 'small'){ w.addSpacer(8); body(e.idea, fam === 'medium' ? 3 : 5); }
@@ -195,7 +284,10 @@ if (dataKinds.includes(kind)){
   }
 } else { kicker('Портик'); big('Неизвестный параметр', 18); small('quote, exercise, virtue, doctrine, harbor, ritual, life:дата:80:16:120, memento:дата:80, level, exp, today, word, principle', 4); }
 
-if (config.runsInWidget) Script.setWidget(w);
+if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(w);
+else if (fam === 'accessoryCircular') await w.presentAccessoryCircular();
+else if (fam === 'accessoryRectangular') await w.presentAccessoryRectangular();
+else if (fam === 'accessoryInline') await w.presentAccessoryInline();
 else if (fam === 'large') await w.presentLarge();
 else if (fam === 'small') await w.presentSmall();
 else await w.presentMedium();

@@ -1933,7 +1933,7 @@ function expDayXp(n){ if (n <= 30) return 5; if (n <= 365) return n % 30 === 0 ?
 function expLevel(e){ return e.target ? expProgress(e) : expMile(e).frac; }
 /* Экономия: цена одного раза, сколько раз в день или в неделю. Считается за дни без срыва (у отказа) или сделанные дни (у привычки). */
 const EXP_CURS = ['₽', '$', '€'];
-function expMoney(e){ const m = e.money; if (!m || typeof m !== 'object') return null; const price = Number(m.price) || 0, n = Number(m.n) || 0; if (price <= 0 || n <= 0) return null; const perDay = m.per === 'week' ? n / 7 : n; return { price, n, per: m.per === 'week' ? 'week' : 'day', cur: EXP_CURS.includes(m.cur) ? m.cur : '₽', daily: price * perDay }; }
+function expMoney(e){ const m = e.money; if (!m || typeof m !== 'object') return null; const price = Number(m.price) || 0, n = Number(m.n) > 0 ? Number(m.n) : 1; if (price <= 0) return null; /* пустое «сколько раз» = 1, как в подсказке поля */ const perDay = m.per === 'week' ? n / 7 : n; return { price, n, per: m.per === 'week' ? 'week' : 'day', cur: EXP_CURS.includes(m.cur) ? m.cur : '₽', daily: price * perDay }; }
 function expMoneyDays(e){
   if (e.type !== 'avoid') return expOkDays(e);
   const end = e.status === 'active' ? Date.now() : (e.endedAt || Date.now());
@@ -1941,7 +1941,7 @@ function expMoneyDays(e){
 }
 function fmtMoney(v, cur){ return fmtNum(v) + ' ' + cur; }
 function expSavedText(e){
-  const m = expMoney(e); if (!m) return 'Укажи цену и сколько раз, и здесь будет сумма';
+  const m = expMoney(e); if (!m) return 'Укажи цену одного раза, и здесь будет сумма и график';
   return 'Сэкономлено ' + fmtMoney(m.daily * expMoneyDays(e), m.cur);
 }
 function expSavedSub(e){ const m = expMoney(e); return m ? 'это ' + fmtMoney(m.daily * 30, m.cur) + ' в месяц и ' + fmtMoney(m.daily * 365, m.cur) + ' в год' : ''; }
@@ -1949,6 +1949,7 @@ function expMoneyBlock(e){
   const m = e.money || {}, per = m.per === 'week' ? 'week' : 'day', cur = EXP_CURS.includes(m.cur) ? m.cur : '₽';
   return '<p class="s-h">Экономия</p><div class="money">'
     + '<p class="money-sum" id="exp-saved">' + esc(expSavedText(e)) + '</p><p class="exp-sub" id="exp-saved-sub">' + esc(expSavedSub(e)) + '</p>'
+    + '<div id="exp-chart">' + moneyChart(e) + '</div>'
     + '<div class="money-row"><div class="field-col"><label for="exp-price">Цена одного раза, ' + esc(cur) + '</label><input id="exp-price" inputmode="decimal" placeholder="например, 1500" value="' + esc(m.price ? String(m.price) : '') + '"></div>'
     + '<div class="field-col"><label for="exp-n">Сколько раз</label><input id="exp-n" inputmode="decimal" placeholder="1" value="' + esc(m.n ? String(m.n) : '') + '"></div></div>'
     + '<div class="chips wrap"><button class="chip" data-act="expper" data-id="day" aria-pressed="' + (per === 'day') + '">в день</button><button class="chip" data-act="expper" data-id="week" aria-pressed="' + (per === 'week') + '">в неделю</button>'
@@ -1986,7 +1987,64 @@ function healthBlock(e){
     + '<p class="hsrc">Сроки ВОЗ для отказа от курения: <a href="https://www.who.int/news-room/questions-and-answers/item/tobacco-health-benefits-of-smoking-cessation" target="_blank" rel="noopener">who.int</a>. Отдельно про кальян ВОЗ не пишет; по данным CDC, дым кальяна не менее токсичен, чем сигаретный, а угарного газа за сеанс почти в 9 раз больше, чем от одной сигареты: <a href="https://www.cdc.gov/tobacco/other-tobacco-products/hookahs.html" target="_blank" rel="noopener">cdc.gov</a>.</p>'
     + '</div>';
 }
-function expMoneyRefresh(e){ const a = document.getElementById('exp-saved'), b = document.getElementById('exp-saved-sub'); if (a) a.textContent = expSavedText(e); if (b) b.textContent = expSavedSub(e); }
+/* График экономии: накоплено от старта до сегодня (сплошная), прогноз до следующего рубежа без срывов (пунктир). */
+function niceMax(v){ if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+function moneySeries(e){
+  const m = expMoney(e); if (!m) return null;
+  const start = e.startAt || e.createdAt, end = e.status === 'active' ? Date.now() : (e.endedAt || Date.now());
+  const D = Math.max(0, (end - start) / 86400000);
+  const fails = e.type === 'avoid' ? Object.keys(e.days || {}).filter(k => e.days[k] === 'fail').map(k => { const d = parseDate(k); return d ? (d.getTime() + 12 * 3600000 - start) / 86400000 : 0; }).sort((a, b) => a - b) : null;
+  const done = e.type === 'avoid' ? null : Object.keys(expDays(e)).filter(k => expDays(e)[k] === 'ok').map(k => { const d = parseDate(k); return d ? (d.getTime() + 12 * 3600000 - start) / 86400000 : 0; });
+  /* день срыва не копит: вычитаем его пересечение с [0, t], линия в этот день идет ровно, без провала */
+  const val = t => m.daily * (fails ? Math.max(0, t - fails.reduce((a, f) => a + Math.max(0, Math.min(t, f + 0.5) - Math.max(0, f - 0.5)), 0)) : done.filter(x => x <= t).length);
+  const pts = []; const steps = Math.min(120, Math.max(8, Math.ceil(D * 4)));
+  for (let i = 0; i <= steps; i++){ const t = D * i / steps; pts.push([t, val(t)]); }
+  const mile = expMile(e), N = e.target ? e.target : D + (mile.next - mile.d);
+  const proj = e.status === 'active' && N > D ? [[D, val(D)], [N, val(D) + m.daily * (N - D)]] : null;
+  return { m, start, D, N, pts, proj, now: val(D), mile };
+}
+function moneyChart(e){
+  const S = moneySeries(e); if (!S) return '';
+  const W = 320, H = 150, L = 46, Rr = 12, T = 14, B = 24, xmax = Math.max(S.N, S.D, 1), ymax = niceMax(Math.max(S.now, S.proj ? S.proj[1][1] : 0) * 1.05);
+  const X = t => L + (W - L - Rr) * t / xmax, Y = v => T + (H - T - B) * (1 - v / ymax);
+  const line = pts => pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
+  const area = line(S.pts) + 'L' + X(S.D).toFixed(1) + ' ' + Y(0) + 'L' + X(0) + ' ' + Y(0) + 'Z';
+  const dd = t => { const d = new Date(S.start + t * 86400000); return d.getDate() + '.' + pad(d.getMonth() + 1); };
+  const grid = [0, 0.5, 1].map(f => '<line class="mc-grid" x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(ymax * f).toFixed(1) + '" y2="' + Y(ymax * f).toFixed(1) + '"/><text class="mc-ax" x="' + (L - 6) + '" y="' + (Y(ymax * f) + 4).toFixed(1) + '" text-anchor="end">' + esc(fmtNum(ymax * f)) + '</text>').join('');
+  const pts = S.pts.concat(S.proj ? [S.proj[1]] : []).map(p => [+p[0].toFixed(3), Math.round(p[1])]);
+  return '<div class="mchart" data-pts="' + esc(JSON.stringify(pts)) + '" data-d="' + S.D.toFixed(3) + '" data-start="' + S.start + '" data-cur="' + esc(S.m.cur) + '" data-xmax="' + xmax + '" data-ymax="' + ymax + '">'
+    + '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Накопленная экономия по дням">' + grid
+    + '<path class="mc-area" d="' + area + '"/><path class="mc-line" d="' + line(S.pts) + '"/>'
+    + (S.proj ? '<path class="mc-proj" d="' + line(S.proj) + '"/>' : '')
+    + (S.proj && X(S.N) - X(S.D) >= 60 ? '<text class="mc-ax" x="' + (X(S.N) - 2).toFixed(1) + '" y="' + (Y(S.proj[1][1]) - 6).toFixed(1) + '" text-anchor="end">прогноз</text>' : '')
+    + '<circle class="mc-dot" cx="' + X(S.D).toFixed(1) + '" cy="' + Y(S.now).toFixed(1) + '" r="4.5"/>'
+    + '<text class="mc-ax" x="' + L + '" y="' + (H - 6) + '">' + dd(0) + '</text>'
+    + (X(xmax) - X(S.D) >= 60 && X(S.D) - L >= 40 ? '<text class="mc-ax" x="' + (X(S.D)).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">сегодня</text>' : '')
+    + '<text class="mc-ax" x="' + (W - Rr) + '" y="' + (H - 6) + '" text-anchor="end">' + dd(xmax) + '</text>'
+    + '<line class="mc-cross" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '"/></svg><div class="mc-tip" hidden></div></div>'
+    + moneyTable(e, S);
+}
+function moneyTable(e, S){
+  if (e.status !== 'active') return '';
+  const d = S.mile.d, rungs = EXP_MILES.filter(n => n > d).slice(0, 4); if (!rungs.includes(365) && d < 365) rungs.push(365);
+  if (!rungs.length) return '';
+  return '<table class="mtable"><caption>Всего сэкономлено к рубежу, если без срывов дальше</caption><tbody>' + rungs.map(n => '<tr><td>' + mileName(n) + '</td><td>' + esc(fmtMoney(S.now + S.m.daily * (n - d), S.m.cur)) + '</td></tr>').join('') + '</tbody></table>';
+}
+function moneyTip(box, clientX){
+  const svg = box.querySelector('svg'), r = svg.getBoundingClientRect(), vb = 320, L = 46, Rr = 12;
+  const pts = JSON.parse(box.dataset.pts), xmax = Number(box.dataset.xmax), D = Number(box.dataset.d);
+  const x = (clientX - r.left) / r.width * vb, t = Math.max(0, Math.min(xmax, (x - L) / (vb - L - Rr) * xmax));
+  let v; if (t <= D){ let best = pts[0]; pts.forEach(p => { if (p[0] <= D && Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p; }); v = best[1]; }
+  else { const a = pts.filter(p => p[0] <= D).pop(), b = pts[pts.length - 1]; v = b[0] > a[0] ? a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]) : a[1]; }
+  const cx = L + (vb - L - Rr) * t / xmax, cross = box.querySelector('.mc-cross'); cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.style.opacity = 1;
+  const d = new Date(Number(box.dataset.start) + t * 86400000), tip = box.querySelector('.mc-tip');
+  tip.hidden = false; tip.textContent = d.getDate() + ' ' + ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'][d.getMonth()] + (t > D ? ', прогноз' : '') + ': ' + fmtMoney(v, box.dataset.cur);
+  const px = cx / vb * r.width; tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, px - tip.offsetWidth / 2)) + 'px';
+}
+document.addEventListener('pointermove', ev => { const box = ev.target.closest && ev.target.closest('.mchart'); if (box) moneyTip(box, ev.clientX); });
+document.addEventListener('pointerdown', ev => { const box = ev.target.closest && ev.target.closest('.mchart'); if (box) moneyTip(box, ev.clientX); });
+document.addEventListener('pointerleave', ev => { const box = ev.target.closest && ev.target.closest('.mchart'); if (box){ box.querySelector('.mc-tip').hidden = true; box.querySelector('.mc-cross').style.opacity = 0; } }, true);
+function expMoneyRefresh(e, chart){ const a = document.getElementById('exp-saved'), b = document.getElementById('exp-saved-sub'), c = document.getElementById('exp-chart'); if (a) a.textContent = expSavedText(e); if (b) b.textContent = expSavedSub(e); if (c && chart) c.innerHTML = moneyChart(e); }
 function mileName(n){ return n % 365 === 0 && n >= 365 ? (n / 365) + ' ' + plural(n / 365, 'год', 'года', 'лет') : n + ' ' + plural(n, 'день', 'дня', 'дней'); }
 function expSubText(e){
   if (e.target){ const done = Math.min(e.target, e.type === 'avoid' ? Math.max(expOkDays(e), Math.floor(expDaysNow(e))) : expOkDays(e)); return done + ' из ' + e.target + ' ' + plural(e.target, 'дня', 'дней', 'дней') + ', ' + Math.round(expProgress(e) * 100) + '%'; }
@@ -3754,7 +3812,7 @@ document.addEventListener('input', ev => {
     const e = expById(state.sheet.id); if (!e) return;
     const v = Math.max(0, Math.min(1e7, Number(String(el.value).replace(/\s/g, '').replace(',', '.')) || 0));
     e.money = Object.assign({}, e.money || {}, el.id === 'exp-price' ? { price: v } : { n: v });
-    expMoneyRefresh(e); clearTimeout(document._mT); document._mT = setTimeout(saveExps, 400); return;
+    expMoneyRefresh(e, true); clearTimeout(document._mT); document._mT = setTimeout(saveExps, 400); return;
   }
   if (el.id === 'cut'){
     state.time.cut = Number(el.value) / 100;

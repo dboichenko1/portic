@@ -1996,10 +1996,27 @@ function expSubText(e){
   const left = rem >= 1 ? n + ' ' + plural(n, 'день', 'дня', 'дней') : n + ' ч';
   return (m.passed ? 'следующий рубеж: ' : 'первый рубеж: ') + mileName(m.next) + ', через ' + left;
 }
+/* Легкие не заливаются, а очищаются по рубежам (номер этапа = пройдено рубежей): ткань из серой становится розовой,
+   дыма меньше, воздуха больше, дыхание глубже. Внутри этапа цвет следующего поднимается снизу каждый день. */
+const LUNG_FX = { smoke: [[32, 60], [88, 72], [42, 76], [78, 100], [26, 88], [94, 88], [38, 100], [74, 62], [46, 62], [82, 60], [30, 72], [90, 78]], air: [[36, 66], [84, 66], [44, 90], [76, 90], [24, 78], [96, 78], [40, 52], [80, 52], [34, 96], [86, 96]], c0: [0x6F, 0x6A, 0x66], c1: [0xEE, 0x9A, 0x93], stages: 15 };
+function lungTone(stage){ const t = Math.pow(Math.min(1, stage / LUNG_FX.stages), 0.8); return '#' + LUNG_FX.c0.map((v, i) => Math.round(v + (LUNG_FX.c1[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+function lungLook(stage){ const t = Math.min(1, stage / LUNG_FX.stages); return { cur: lungTone(stage), next: lungTone(stage + 1), smoke: Math.max(0, 12 - stage * 2), air: Math.min(10, stage), amp: (1.015 + 0.045 * t).toFixed(3), dur: (6 - 2 * t).toFixed(1), glow: stage >= 9 }; }
+function expStage(e){ return expMile(e).passed; }
+function lungSvg(f, lv, opts){
+  const k = 'fg' + (++figSeq), st = opts.stage || 0, L = lungLook(st), edge = 1 - Math.min(1, Math.max(0, lv));
+  return '<svg class="fig lungs' + (opts.still ? ' still' : '') + (L.glow ? ' glow' : '') + '" viewBox="0 0 120 120" role="img" aria-label="Легкие, этап ' + st + '"' + (opts.exp ? ' data-exp="' + esc(opts.exp) + '"' : '') + ' data-fig="lungs" data-stage="' + st + '">'
+    + '<defs><clipPath id="' + k + 'c"><path d="' + f.body + '"/></clipPath><linearGradient id="' + k + 'g" x1="0" y1="0" x2="0" y2="1"><stop class="ls1" offset="' + Math.max(0, edge - 0.06).toFixed(3) + '" stop-color="' + L.cur + '"/><stop class="ls2" offset="' + Math.min(1, edge + 0.06).toFixed(3) + '" stop-color="' + L.next + '"/></linearGradient></defs>'
+    + '<g class="lung-breathe" style="--amp:' + L.amp + ';--dur:' + L.dur + 's"><g clip-path="url(#' + k + 'c)"><rect x="0" y="' + f.top + '" width="120" height="' + (f.bottom - f.top) + '" fill="url(#' + k + 'g)"/>'
+    + LUNG_FX.smoke.slice(0, L.smoke).map((p, i) => '<circle class="lung-smoke" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (3 + i % 3) + '" style="animation-delay:-' + (i * 0.37).toFixed(2) + 's"/>').join('')
+    + LUNG_FX.air.slice(0, L.air).map((p, i) => '<circle class="lung-air" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (1.6 + i % 2 * 0.8) + '" style="animation-delay:-' + (i * 0.53).toFixed(2) + 's"/>').join('')
+    + '</g><path class="fig-body" d="' + f.body + '"/><path class="fig-decor" d="' + f.decor + '"/></g></svg>';
+}
 let figSeq = 0;
 function figY(f, level){ return f.bottom - (f.bottom - f.top) * Math.min(1, Math.max(0, level)); }
 function figSvg(f, level, opts){
-  opts = opts || {}; const k = 'fg' + (++figSeq);
+  opts = opts || {};
+  if (f.id === 'lungs') return lungSvg(f, level, opts);
+  const k = 'fg' + (++figSeq);
   const lv = Math.min(1, Math.max(0, level || 0)), y = figY(f, lv);
   const amp = opts.still ? 0 : 2.6 * Math.sin(Math.PI * lv);
   let wave = 'M-120 0'; for (let x = -120; x < 240; x += 20) wave += 'Q' + (x + 10) + ' ' + (((x / 20) % 2) ? amp : -amp).toFixed(2) + ' ' + (x + 20) + ' 0';
@@ -2010,7 +2027,7 @@ function figSvg(f, level, opts){
     + '</svg>';
 }
 function figPicker(cur){
-  return '<div class="figs">' + EXP_FIGS.map(f => '<button class="figc" data-act="expfig" data-id="' + f.id + '" aria-pressed="' + (f.id === cur) + '">' + figSvg(f, 0.5, { still:true }) + '<span>' + esc(f.n) + '</span></button>').join('') + '</div>';
+  return '<div class="figs">' + EXP_FIGS.map(f => '<button class="figc" data-act="expfig" data-id="' + f.id + '" aria-pressed="' + (f.id === cur) + '">' + figSvg(f, 0.5, { still:true, stage: 3 }) + '<span>' + esc(f.n) + '</span></button>').join('') + '</div>';
 }
 function mileTrack(e){
   const m = expMile(e); const extra = m.next > 365 ? [m.next] : [];
@@ -2083,7 +2100,7 @@ function expCard(e, compact){
   return '<div class="exp">'
     + '<div class="exp-head"><button class="exp-title" data-act="expopen" data-id="' + e.id + '">' + esc(e.title) + '<br><span class="exp-type ' + e.type + '">' + (e.type === 'avoid' ? 'отказ' : 'делать') + (e.target ? ', цель ' + e.target + ' ' + plural(e.target, 'день', 'дня', 'дней') : '') + '</span></button>'
     + (compact ? '' : '<button class="iconbtn" data-act="expopen" data-id="' + e.id + '" aria-label="Подробнее">›</button>') + '</div>'
-    + '<div class="exp-body"><button class="exp-fig" data-act="expopen" data-id="' + e.id + '" aria-label="Подробнее">' + figSvg(expFig(e), expLevel(e), { exp: e.id }) + '</button>'
+    + '<div class="exp-body"><button class="exp-fig" data-act="expopen" data-id="' + e.id + '" aria-label="Подробнее">' + figSvg(expFig(e), expLevel(e), { exp: e.id, stage: expStage(e) }) + '</button>'
     + '<div class="exp-info"><div class="exp-timer" data-exp="' + e.id + '">' + esc(expTimerText(e)) + '</div><div class="exp-sub" data-expsub="' + e.id + '">' + esc(expSubText(e)) + '</div></div></div>'
     + (actions ? '<div class="exp-actions">' + actions + '</div>' : '')
     + '</div>';
@@ -2113,7 +2130,7 @@ function expDetailBody(s){
   const since = new Date(e.startAt || e.createdAt);
   let h = '<p class="kicker">' + (e.type === 'avoid' ? 'Отказ' : 'Делать каждый день') + (e.status !== 'active' ? ', ' + (e.status === 'done' ? 'завершен' : 'остановлен') : '') + '</p><h1 class="s-title">' + esc(e.title) + '</h1>'
     + '<p class="s-en">с ' + esc(fmtDay(dayKey(since)).toLowerCase()) + (e.target ? ', цель ' + e.target + ' ' + plural(e.target, 'день', 'дня', 'дней') : '') + '</p>'
-    + '<div class="exp-hero">' + figSvg(expFig(e), expLevel(e), { exp: e.id }) + '<div><p class="exp-timer" data-exp="' + e.id + '" style="font-size:clamp(26px,7.4vw,36px)">' + esc(expTimerText(e)) + '</p><p class="exp-sub" data-expsub="' + e.id + '">' + esc(expSubText(e)) + '</p></div></div>'
+    + '<div class="exp-hero">' + figSvg(expFig(e), expLevel(e), { exp: e.id, stage: expStage(e) }) + '<div><p class="exp-timer" data-exp="' + e.id + '" style="font-size:clamp(26px,7.4vw,36px)">' + esc(expTimerText(e)) + '</p><p class="exp-sub" data-expsub="' + e.id + '">' + esc(expSubText(e)) + '</p></div></div>'
     + (e.target ? '<span class="exp-bar"><i style="width:' + Math.round(expProgress(e) * 100) + '%"></i></span>' : mileTrack(e))
     + (e.why ? '<p class="principle" style="margin:14px 0 6px">' + esc(e.why) + '</p>' : '')
     + '<div class="stat4"><div><b>' + ok + '</b><span>' + plural(ok, 'день', 'дня', 'дней') + ' в зачет</span></div><div><b>' + fail + '</b><span>' + plural(fail, 'срыв', 'срыва', 'срывов') + '</span></div><div><b>' + best + '</b><span>лучшая серия</span></div><div><b>' + rate + '%</b><span>успех</span></div></div>'
@@ -2144,7 +2161,17 @@ function startExpTicker(){
     els.forEach(el => { const e = expById(el.dataset.exp); if (e) el.textContent = expTimerText(e); });
     if (state.sheet && state.sheet.mode === 'exp'){ const e = expById(state.sheet.id); if (e) expMoneyRefresh(e); }
     document.querySelectorAll('[data-expsub]').forEach(el => { const e = expById(el.dataset.expsub); if (e) el.textContent = expSubText(e); });
-    document.querySelectorAll('svg.fig[data-exp]').forEach(svg => { const e = expById(svg.dataset.exp), g = svg.querySelector('.fig-lvl'); if (e && g) g.style.transform = 'translateY(' + figY(expFig(e), expLevel(e)).toFixed(2) + 'px)'; });
+    let staged = false;
+    document.querySelectorAll('svg.fig[data-exp]').forEach(svg => {
+      const e = expById(svg.dataset.exp); if (!e) return;
+      const g = svg.querySelector('.fig-lvl'); if (g) g.style.transform = 'translateY(' + figY(expFig(e), expLevel(e)).toFixed(2) + 'px)';
+      if (svg.dataset.stage !== undefined){
+        if (Number(svg.dataset.stage) !== expStage(e)) staged = true;
+        const edge = 1 - expLevel(e), a = svg.querySelector('.ls1'), b = svg.querySelector('.ls2');
+        if (a && b){ a.setAttribute('offset', Math.max(0, edge - 0.06).toFixed(3)); b.setAttribute('offset', Math.min(1, edge + 0.06).toFixed(3)); }
+      }
+    });
+    if (staged){ renderMain(); if (state.sheet && state.sheet.mode === 'exp') renderSheet(true); }
   }, 15000);
 }
 

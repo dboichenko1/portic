@@ -20,7 +20,7 @@
 const SITE_RAW = 'https://ник.github.io/portik/'; // впиши адрес своего Портика
 /* берем только адрес сайта: без ?параметров, #якоря и имени файла вроде w.html или index.html */
 const SITE = SITE_RAW.trim().replace(/[?#].*$/, '').replace(/\/[^\/]*\.[a-z0-9]+$/i, '').replace(/\/+$/, '') + '/';
-const VERSION = 'виджет v10';
+const VERSION = 'виджет v11';
 
 const param = (args.widgetParameter || 'quote').trim();
 const parts = param.split(':');
@@ -172,7 +172,7 @@ function accModel(kind, D, B){
   if (kind === 'fig'){
     const e = pickFigExp(S);
     if (!e) return { inline: 'Экспериментов нет', title: 'Эксперименты', lines: ['активных нет'], ring: { frac: 0, big: '0', label: 'эксп.' } };
-    return { inline: e.title + ': ' + figTime(e), title: e.title, lines: [figTime(e), figSub(e)], bar: expFrac(e), fig: { f: figOf(e), lv: expFrac(e) }, ring: { frac: expFrac(e), big: '', label: '' } };
+    return { inline: e.title + ': ' + figTime(e), title: e.title, lines: [figTime(e), figSub(e)], bar: expFrac(e), fig: { f: figOf(e), lv: expFrac(e), stg: expMileInfo(e).passed }, ring: { frac: expFrac(e), big: '', label: '' } };
   }
   if (kind === 'word'){ const ws = (S.words || []).filter(x => x.term); if (!ws.length) return need('словарь пуст'); const x = ws[(dayIdx() * 13) % ws.length]; return { inline: x.term + ': ' + (x.tr || ''), title: x.term, lines: [x.tr || x.def || ''], ring: { frac: 0, big: initials(x.term), label: 'слово' } }; }
   if (kind === 'principle'){ const ps = (S.principles || []).filter(Boolean); if (!ps.length) return need('принципов нет'); const pr = ps[dayIdx() % ps.length]; return { inline: pr, title: null, lines: [pr], ring: { frac: 0, big: 'П', label: 'принцип' } }; }
@@ -242,15 +242,31 @@ function clipY(poly, y0, y1){
   const cut = (pts, keep, yy) => { const out = []; for (let k = 0; k < pts.length; k++){ const a = pts[k], b = pts[(k + 1) % pts.length], ia = keep(a[1]), ib = keep(b[1]); if (ia) out.push(a); if (ia !== ib){ const s = (yy - a[1]) / (b[1] - a[1]); out.push([a[0] + (b[0] - a[0]) * s, yy]); } } return out; };
   return cut(cut(poly, v => v >= y0, y0), v => v <= y1, y1);
 }
+const LUNG_FX = { smoke: [[32, 60], [88, 72], [42, 76], [78, 100], [26, 88], [94, 88], [38, 100], [74, 62], [46, 62], [82, 60], [30, 72], [90, 78]], air: [[36, 66], [84, 66], [44, 90], [76, 90], [24, 78], [96, 78], [40, 52], [80, 52], [34, 96], [86, 96]], c0: [0x6F, 0x6A, 0x66], c1: [0xEE, 0x9A, 0x93], stages: 15 };
+function lungTone(stage){ const t = Math.pow(Math.min(1, stage / LUNG_FX.stages), 0.8); return '#' + LUNG_FX.c0.map((v, i) => Math.round(v + (LUNG_FX.c1[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+function lungLook(stage){ const t = Math.min(1, stage / LUNG_FX.stages); return { cur: lungTone(stage), next: lungTone(stage + 1), smoke: Math.max(0, 12 - stage * 2), air: Math.min(10, stage), amp: (1.015 + 0.045 * t).toFixed(3), dur: (6 - 2 * t).toFixed(1), glow: stage >= 9 }; }
 /* part: 'fill' только заливка, 'line' только контур (белый, его красит tintColor под тему), иначе все белым для экрана блокировки.
    Тему внутри картинки не определяем: Device.isUsingDarkAppearance() в виджете врет, и контур выходил черным по черному. */
-function figImage(f, level, px, mono, part){
+function figImage(f, level, px, mono, part, stage){
   const line = new Color('#FFFFFF', 1);
   const ctx = new DrawContext(); ctx.size = new Size(px, px); ctx.opaque = false; ctx.respectScreenScale = true;
   const k = px / 120, P = (x, y) => new Point(x * k, y * k);
   const path = polys => { const p = new Path(); polys.forEach(pl => { if (pl.length < 3) return; p.move(P(pl[0][0], pl[0][1])); pl.slice(1).forEach(q => p.addLine(P(q[0], q[1]))); p.closeSubpath(); }); return p; };
   const body = figPolys(f.body), lv = Math.max(0, Math.min(1, level || 0)), top = f.bottom - (f.bottom - f.top) * lv;
-  if (lv > 0 && part !== 'line'){
+  if (f.id === 'lungs' && part !== 'line'){
+    /* легкие: ткань текущего этапа сверху, следующего снизу до уровня lv, дым и воздух по этапу */
+    const L = lungLook(stage || 0), hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+    const a = hx(L.cur), b = hx(L.next), n = 26, hh = (f.bottom - f.top) / n, edge = f.bottom - (f.bottom - f.top) * lv;
+    for (let j = 0; j < n; j++){
+      const y0 = f.top + j * hh, s = Math.max(0, Math.min(1, ((y0 + hh / 2) - (edge - 5)) / 10));
+      const rgb = a.map((v, i) => Math.round(v + (b[i] - v) * s));
+      ctx.setFillColor(mono ? new Color('#FFFFFF', 0.2 + 0.4 * Math.min(1, (stage || 0) / LUNG_FX.stages)) : new Color('#' + rgb.map(v => v.toString(16).padStart(2, '0')).join(''), 1));
+      if (mono){ ctx.addPath(path(body)); ctx.fillPath(); break; }
+      ctx.addPath(path(body.map(pl => clipY(pl, y0 - 0.3, y0 + hh + 0.3)))); ctx.fillPath();
+    }
+    if (!mono){ ctx.setFillColor(new Color('#3B3734', 0.55)); LUNG_FX.smoke.slice(0, L.smoke).forEach((p, i) => { const r = (3 + i % 3) * k; ctx.fillEllipse(new Rect(p[0] * k - r, p[1] * k - r, 2 * r, 2 * r)); }); }
+    ctx.setFillColor(new Color('#FFFFFF', 0.85)); LUNG_FX.air.slice(0, L.air).forEach((p, i) => { const r = (1.6 + i % 2 * 0.8) * k; ctx.fillEllipse(new Rect(p[0] * k - r, p[1] * k - r, 2 * r, 2 * r)); });
+  } else if (lv > 0 && part !== 'line'){
     const c1 = [0xA8, 0xE0, 0xC6], c2 = [0x2A, 0x7A, 0x5C];
     const n = mono ? 1 : 10, h = (f.bottom + 2 - top) / n;
     for (let b = 0; b < n; b++){
@@ -268,10 +284,10 @@ function figImage(f, level, px, mono, part){
   return ctx.getImage();
 }
 /* заливка фоном стека, поверх контур, перекрашенный в цвет текста текущей темы */
-function figView(parent, f, lv, px, show){
+function figView(parent, f, lv, px, show, stg){
   const st = parent.addStack(); st.size = new Size(show, show); st.setPadding(0, 0, 0, 0);
-  st.backgroundImage = figImage(f, lv, px, false, 'fill');
-  const im = st.addImage(figImage(f, lv, px, false, 'line')); im.imageSize = new Size(show, show); im.tintColor = ink;
+  st.backgroundImage = figImage(f, lv, px, false, 'fill', stg);
+  const im = st.addImage(figImage(f, lv, px, false, 'line', stg)); im.imageSize = new Size(show, show); im.tintColor = ink;
   return st;
 }
 function pickFigExp(S){
@@ -297,13 +313,13 @@ function renderFig(S, d){
   w.url = SITE + '#exp';
   w.refreshAfterDate = new Date(Date.now() + 15 * 60000);
   if (!e){ kicker('Эксперименты' + stale(d)); small('Активных экспериментов нет', 2); return; }
-  const f = figOf(e), lv = expFrac(e);
+  const f = figOf(e), lv = expFrac(e), stg = expMileInfo(e).passed;
   const timeText = t => { const x = t.addText(figTime(e)); x.font = serif(fam === 'small' ? 22 : fam === 'large' ? 34 : 28); x.textColor = ink; x.lineLimit = 2; x.minimumScaleFactor = 0.6; return x; };
   const subText = t => { const x = t.addText(figSub(e)); x.font = Font.regularSystemFont(fam === 'small' ? 11 : 13); x.textColor = stone; x.lineLimit = 2; x.minimumScaleFactor = 0.7; return x; };
   if (fam === 'medium'){
     w.setPadding(12, 14, 12, 16);
     const row = w.addStack(); row.layoutHorizontally(); row.centerAlignContent();
-    figView(row, f, lv, 120, 116);
+    figView(row, f, lv, 120, 116, stg);
     row.addSpacer(12);
     const col = row.addStack(); col.layoutVertically();
     const k = col.addText(e.title + stale(d)); k.font = Font.regularSystemFont(12); k.textColor = stone; k.lineLimit = 1;
@@ -311,7 +327,7 @@ function renderFig(S, d){
     row.addSpacer();
     return;
   }
-  const top = w.addStack(); top.addSpacer(); figView(top, f, lv, fam === 'large' ? 200 : 80, fam === 'large' ? 190 : 76); top.addSpacer();
+  const top = w.addStack(); top.addSpacer(); figView(top, f, lv, fam === 'large' ? 200 : 80, fam === 'large' ? 190 : 76, stg); top.addSpacer();
   w.addSpacer(fam === 'large' ? 14 : 4);
   if (fam === 'large'){ const k = w.addText(e.title + stale(d)); k.font = Font.regularSystemFont(13); k.textColor = stone; k.lineLimit = 1; k.centerAlignText(); w.addSpacer(4); }
   const t1 = timeText(w); t1.centerAlignText(); w.addSpacer(2); const t2 = subText(w); t2.centerAlignText();
@@ -332,7 +348,7 @@ function renderAcc(m){
   if (fam === 'accessoryInline'){ const t = w.addText(m.inline || ''); t.lineLimit = 1; t.minimumScaleFactor = 0.6; return; }
   if (fam === 'accessoryCircular'){
     w.addAccessoryWidgetBackground = true; w.setPadding(0, 0, 0, 0);
-    if (m.fig){ w.setPadding(6, 6, 6, 6); const im = w.addImage(figImage(m.fig.f, m.fig.lv, 60, true)); im.centerAlignImage(); return; }
+    if (m.fig){ w.setPadding(6, 6, 6, 6); const im = w.addImage(figImage(m.fig.f, m.fig.lv, 60, true, undefined, m.fig.stg)); im.centerAlignImage(); return; }
     const img = w.addImage(ringImage(m.ring.frac || 0, m.ring.big || '', m.ring.label || '')); img.centerAlignImage();
     return;
   }

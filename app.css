@@ -487,7 +487,15 @@ textarea{width:100%;font:inherit;color:inherit;resize:none;overflow:hidden;line-
 .fig-wave{animation:figwave 3.6s linear infinite}
 .fig.still .fig-wave{animation:none}
 @keyframes figwave{to{transform:translateX(40px)}}
-@media (prefers-reduced-motion: reduce){.fig-wave{animation:none}.fig-lvl{transition:none}}
+.lung-breathe{transform-box:view-box;transform-origin:60px 72px;animation:lungbreathe var(--dur,5s) ease-in-out infinite}
+@keyframes lungbreathe{50%{transform:scale(var(--amp,1.03))}}
+.lung-smoke{fill:#3B3734;opacity:.55;animation:lungsmoke 4.5s linear infinite}
+@keyframes lungsmoke{0%{transform:translateY(0);opacity:0}20%{opacity:.6}100%{transform:translateY(-24px);opacity:0}}
+.lung-air{fill:#FFFFFF;opacity:.8;animation:lungair 2.8s ease-in-out infinite}
+@keyframes lungair{0%,100%{opacity:.15}50%{opacity:.95}}
+.fig.lungs.glow .fig-body{filter:drop-shadow(0 0 3px #F2A7A0)}
+.fig.still .lung-breathe,.fig.still .lung-smoke,.fig.still .lung-air{animation:none}
+@media (prefers-reduced-motion: reduce){.fig-wave,.lung-breathe,.lung-smoke,.lung-air{animation:none}.fig-lvl{transition:none}}
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .figc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);color:var(--stone);font-size:12px;line-height:1.2;min-width:0}
 .figc .fig{width:44px}

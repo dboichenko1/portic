@@ -8,6 +8,8 @@
 // Виджеты ниже читают последнюю резервную копию Портика. Сохрани копию из приложения
 // (Дневник, Резервная копия) в Файлы, в папку iCloud Drive/Scriptable. Чем свежее копия, тем точнее.
 //   level      уровень, опыт, серия       exp        активные эксперименты с таймерами
+//   fig        фигурка отказа, которая заливается: время без срыва и следующий рубеж.
+//              fig:кальян возьмет эксперимент, в названии которого есть «кальян». Любой размер и круглый на экране блокировки
 //   today      сводка: серия, уровень, пустое за сегодня, принцип дня
 //   word       слово дня из твоего словаря
 //   principle  принцип дня из цитадели
@@ -18,7 +20,7 @@
 const SITE_RAW = 'https://ник.github.io/portik/'; // впиши адрес своего Портика
 /* берем только адрес сайта: без ?параметров, #якоря и имени файла вроде w.html или index.html */
 const SITE = SITE_RAW.trim().replace(/[?#].*$/, '').replace(/\/[^\/]*\.[a-z0-9]+$/i, '').replace(/\/+$/, '') + '/';
-const VERSION = 'виджет v8';
+const VERSION = 'виджет v9';
 
 const param = (args.widgetParameter || 'quote').trim();
 const parts = param.split(':');
@@ -129,7 +131,7 @@ const dataKinds = ['quote', 'exercise', 'virtue', 'doctrine', 'harbor'];
 /* если в копии Портика есть цитаты по твоему изданию, цитата дня берется оттуда */
 function swapEdition(q, map){ const c = map && map[q.t.slice(0, 60)]; return c ? { t: c.t, r: q.r + ' (' + c.b + ')' } : q; }
 async function ownEdition(q){ try { const B = await loadBackup(); return B && B.summary && B.summary.qsrc ? swapEdition(q, B.summary.qsrc) : q; } catch (e) { return q; } }
-const backupKinds = ['level', 'exp', 'today', 'word', 'principle'];
+const backupKinds = ['level', 'exp', 'today', 'word', 'principle', 'fig'];
 const ACC = /^accessory/.test(fam);
 
 /* ---------- экран блокировки ---------- */
@@ -165,7 +167,12 @@ function accModel(kind, D, B){
     if (!e) return { inline: 'Экспериментов нет', title: 'Эксперименты', lines: ['активных нет'], ring: { frac: 0, big: '0', label: 'эксп.' } };
     const days = e.type === 'avoid' ? Math.floor((Date.now() - e.anchor) / 86400000) : e.streak;
     const frac = expFrac(e);
-    return { inline: e.title + ': ' + (e.type === 'avoid' ? fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak), title: e.title, lines: [e.type === 'avoid' ? 'держусь ' + fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak + ' ' + plural(e.streak, 'день', 'дня', 'дней')], bar: frac, ring: { frac, big: String(days), label: 'дней' } };
+    return { inline: e.title + ': ' + (e.type === 'avoid' ? fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak), title: e.title, lines: [e.type === 'avoid' ? fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak + ' ' + plural(e.streak, 'день', 'дня', 'дней')], bar: frac, ring: { frac, big: String(days), label: 'дней' } };
+  }
+  if (kind === 'fig'){
+    const e = pickFigExp(S);
+    if (!e) return { inline: 'Экспериментов нет', title: 'Эксперименты', lines: ['активных нет'], ring: { frac: 0, big: '0', label: 'эксп.' } };
+    return { inline: e.title + ': ' + figTime(e), title: e.title, lines: [figTime(e), figSub(e)], bar: expFrac(e), fig: { f: figOf(e), lv: expFrac(e) }, ring: { frac: expFrac(e), big: '', label: '' } };
   }
   if (kind === 'word'){ const ws = (S.words || []).filter(x => x.term); if (!ws.length) return need('словарь пуст'); const x = ws[(dayIdx() * 13) % ws.length]; return { inline: x.term + ': ' + (x.tr || ''), title: x.term, lines: [x.tr || x.def || ''], ring: { frac: 0, big: initials(x.term), label: 'слово' } }; }
   if (kind === 'principle'){ const ps = (S.principles || []).filter(Boolean); if (!ps.length) return need('принципов нет'); const pr = ps[dayIdx() % ps.length]; return { inline: pr, title: null, lines: [pr], ring: { frac: 0, big: 'П', label: 'принцип' } }; }
@@ -180,6 +187,125 @@ function expFrac(e){
   for (const m of EXP_MILES){ if (d < m){ next = m; break; } prev = m; }
   if (!next){ prev = Math.floor(d / 365) * 365; next = prev + 365; }
   return Math.min(1, Math.max(0, (d - prev) / (next - prev)));
+}
+
+/* ---------- фигурка эксперимента: те же контуры, что в приложении (app.js, EXP_FIGS) ---------- */
+const EXP_FIGS = [
+  { id:'column', n:'Колонна', top:18, bottom:106, body:'M18 18H102V30H88V94H98V106H22V94H32V30H18Z', decor:'M46 34V90M60 34V90M74 34V90M28 24H92' },
+  { id:'lungs', n:'Легкие', top:32, bottom:110, body:'M52 34C40 30 22 44 16 70C10 96 14 110 30 110C42 110 52 104 54 92V40C54 36 53 34 52 34ZM68 34C80 30 98 44 104 70C110 96 106 110 90 110C78 110 68 104 66 92V40C66 36 67 34 68 34Z', decor:'M60 8V44M60 44Q54 48 48 58M60 44Q66 48 72 58M36 62Q30 74 32 88M84 62Q90 74 88 88' },
+  { id:'hookah', n:'Кальян', top:8, bottom:112, body:'M44 8H76L68 20H64V66C82 70 92 82 92 94C92 106 80 112 60 112C40 112 28 106 28 94C28 82 38 70 56 66V20H52Z', decor:'M40 26H80M64 46C90 40 108 58 104 92M100 92H108' },
+  { id:'heart', n:'Сердце', top:16, bottom:106, body:'M60 106C30 86 12 70 12 46C12 28 26 16 40 16C50 16 56 22 60 30C64 22 70 16 80 16C94 16 108 28 108 46C108 70 90 86 60 106Z', decor:'' },
+  { id:'mountain', n:'Гора', top:24, bottom:108, body:'M8 108L44 42L56 58L74 24L112 108Z', decor:'M74 24V8L86 12L74 16M65 44L70 48L75 42L80 47L84 43' },
+  { id:'shield', n:'Щит', top:10, bottom:110, body:'M60 10L102 24V56C102 82 84 100 60 110C36 100 18 82 18 56V24Z', decor:'M42 84L60 40L78 84' },
+  { id:'sprout', n:'Росток', top:40, bottom:112, body:'M36 82H84L78 112H42ZM58 80C40 78 30 62 32 46C48 46 58 60 58 80ZM62 72C62 54 74 40 92 40C92 58 80 72 62 72Z', decor:'M60 82V64' },
+  { id:'book', n:'Книга', top:18, bottom:106, body:'M60 28C46 20 28 18 12 22V100C28 96 46 98 60 106C74 98 92 96 108 100V22C92 18 74 20 60 28Z', decor:'M60 28V106M22 34C34 32 44 34 52 38M22 48C34 46 44 48 52 52M68 38C76 34 86 32 98 34M68 52C76 48 86 46 98 48' },
+  { id:'cup', n:'Чашка', top:40, bottom:106, body:'M24 40H88V78C88 96 76 106 56 106C36 106 24 96 24 78Z', decor:'M88 50C104 50 106 74 88 76M44 30C40 24 48 20 44 12M60 30C56 24 64 20 60 12M76 30C72 24 80 20 76 12M14 112H98' },
+  { id:'glass', n:'Бокал', top:12, bottom:66, body:'M34 12H86C88 40 80 62 60 66C40 62 32 40 34 12Z', decor:'M60 66V106M42 108H78' },
+  { id:'phone', n:'Телефон', top:8, bottom:112, body:'M42 8H78Q90 8 90 20V100Q90 112 78 112H42Q30 112 30 100V20Q30 8 42 8Z', decor:'M54 16H66M56 104H64' },
+  { id:'drop', n:'Капля', top:8, bottom:110, body:'M60 8C60 8 26 50 26 76C26 96 42 110 60 110C78 110 94 96 94 76C94 50 60 8 60 8Z', decor:'M44 80C44 90 50 96 58 98' }
+];
+const EXP_FIG_GUESS = [
+  [/кальян|кур(ю|ить|ени|ение|ева)|сигар|никот|вейп|табак|smok|hookah/i, 'lungs'],
+  [/кофе|чай|энергетик|coffee/i, 'cup'],
+  [/алког|вин[оа]|пив|спиртн|бухл|alcohol/i, 'glass'],
+  [/соцсет|телефон|новост|инстаграм|тикток|ютуб|youtube|экран|игр|скролл/i, 'phone'],
+  [/сахар|сладк|десерт|sugar/i, 'heart'],
+  [/книг|чтени|читать|страниц/i, 'book'],
+  [/душ|вод[аыу]|плава/i, 'drop'],
+  [/спорт|бег|отжим|зарядк|пешком|шаг|трениров|подъем/i, 'mountain'],
+  [/жалоб|гнев|спор|руга|крик/i, 'shield']
+];
+function figOf(e){
+  const byId = EXP_FIGS.find(f => f.id === e.fig); if (byId) return byId;
+  const hit = EXP_FIG_GUESS.find(g => g[0].test(e.title || ''));
+  return EXP_FIGS.find(f => f.id === (hit ? hit[1] : (e.type === 'do' ? 'sprout' : 'column')));
+}
+/* SVG-путь (M H V L C Q Z, абсолютные) в многоугольники: кривые раскладываются на отрезки */
+function figPolys(d){
+  const t = d.match(/[MHVLCQZ]|-?\d*\.?\d+/g) || []; const polys = []; let cur = null, x = 0, y = 0, i = 0, cmd = '';
+  const num = () => Number(t[i++]);
+  while (i < t.length){
+    if (/[A-Z]/.test(t[i])) cmd = t[i++];
+    if (cmd === 'M'){ x = num(); y = num(); cur = [[x, y]]; polys.push(cur); cmd = 'L'; }
+    else if (cmd === 'L'){ x = num(); y = num(); cur.push([x, y]); }
+    else if (cmd === 'H'){ x = num(); cur.push([x, y]); }
+    else if (cmd === 'V'){ y = num(); cur.push([x, y]); }
+    else if (cmd === 'C'){ const a = [num(), num(), num(), num(), num(), num()]; for (let k = 1; k <= 16; k++){ const s = k / 16, u = 1 - s; cur.push([u*u*u*x + 3*u*u*s*a[0] + 3*u*s*s*a[2] + s*s*s*a[4], u*u*u*y + 3*u*u*s*a[1] + 3*u*s*s*a[3] + s*s*s*a[5]]); } x = a[4]; y = a[5]; }
+    else if (cmd === 'Q'){ const a = [num(), num(), num(), num()]; for (let k = 1; k <= 12; k++){ const s = k / 12, u = 1 - s; cur.push([u*u*x + 2*u*s*a[0] + s*s*a[2], u*u*y + 2*u*s*a[1] + s*s*a[3]]); } x = a[2]; y = a[3]; }
+    else if (cmd === 'Z'){ if (cur && cur.length){ x = cur[0][0]; y = cur[0][1]; } cmd = ''; }
+    else i++;
+  }
+  return polys;
+}
+/* оставить часть многоугольника, где y между y0 и y1 (Сазерленд — Ходжман по двум прямым) */
+function clipY(poly, y0, y1){
+  const cut = (pts, keep, yy) => { const out = []; for (let k = 0; k < pts.length; k++){ const a = pts[k], b = pts[(k + 1) % pts.length], ia = keep(a[1]), ib = keep(b[1]); if (ia) out.push(a); if (ia !== ib){ const s = (yy - a[1]) / (b[1] - a[1]); out.push([a[0] + (b[0] - a[0]) * s, yy]); } } return out; };
+  return cut(cut(poly, v => v >= y0, y0), v => v <= y1, y1);
+}
+function figImage(f, level, px, mono){
+  const dark = mono || Device.isUsingDarkAppearance();
+  const line = mono ? new Color('#FFFFFF', 1) : new Color(dark ? '#FFFFFF' : '#000000', 0.85);
+  const ctx = new DrawContext(); ctx.size = new Size(px, px); ctx.opaque = false; ctx.respectScreenScale = true;
+  const k = px / 120, P = (x, y) => new Point(x * k, y * k);
+  const path = polys => { const p = new Path(); polys.forEach(pl => { if (pl.length < 3) return; p.move(P(pl[0][0], pl[0][1])); pl.slice(1).forEach(q => p.addLine(P(q[0], q[1]))); p.closeSubpath(); }); return p; };
+  const body = figPolys(f.body), lv = Math.max(0, Math.min(1, level || 0)), top = f.bottom - (f.bottom - f.top) * lv;
+  if (lv > 0){
+    const c1 = dark ? [0xC9, 0xEE, 0xDC] : [0x8F, 0xC9, 0xB2], c2 = dark ? [0x5F, 0xB8, 0x95] : [0x1E, 0x4D, 0x3E];
+    const n = mono ? 1 : 10, h = (f.bottom + 2 - top) / n;
+    for (let b = 0; b < n; b++){
+      const s = b / (n - 1), rgb = c1.map((v, j) => Math.round(v + (c2[j] - v) * s));
+      ctx.setFillColor(mono ? new Color('#FFFFFF', 0.55) : new Color('#' + rgb.map(v => v.toString(16).padStart(2, '0')).join(''), 1));
+      ctx.addPath(path(body.map(pl => clipY(pl, top + b * h - 0.3, top + (b + 1) * h + 0.3)))); ctx.fillPath();
+    }
+  }
+  ctx.setStrokeColor(line); ctx.setLineWidth(3.2 * k); ctx.addPath(path(body)); ctx.strokePath();
+  if (f.decor){
+    ctx.setLineWidth(2.2 * k);
+    f.decor.split(/(?=M)/).forEach(seg => { figPolys(seg).forEach(pl => { const p = new Path(); p.move(P(pl[0][0], pl[0][1])); pl.slice(1).forEach(q => p.addLine(P(q[0], q[1]))); ctx.addPath(p); ctx.strokePath(); }); });
+  }
+  return ctx.getImage();
+}
+function pickFigExp(S){
+  const list = (S && S.exps) || [], q = (parts.slice(1).join(':') || '').trim().toLowerCase();
+  return (q && list.find(e => (e.title || '').toLowerCase().includes(q))) || list.find(e => e.type === 'avoid') || list[0] || null;
+}
+function expMileInfo(e){
+  const d = e.type === 'avoid' ? Math.max(0, (Date.now() - e.anchor) / 86400000) : e.streak;
+  let prev = 0, next = 0, passed = 0;
+  for (const m of EXP_MILES){ if (d < m){ next = m; break; } prev = m; passed++; }
+  if (!next){ prev = Math.floor(d / 365) * 365; next = prev + 365; }
+  return { d, next, passed };
+}
+function mileWord(n){ return n >= 365 && n % 365 === 0 ? (n / 365) + ' ' + plural(n / 365, 'год', 'года', 'лет') : n + ' ' + plural(n, 'день', 'дня', 'дней'); }
+function figSub(e){
+  if (e.target) return Math.round(expFrac(e) * 100) + '% из ' + e.target + ' ' + plural(e.target, 'дня', 'дней', 'дней');
+  const m = expMileInfo(e), rem = m.next - m.d, n = rem >= 1 ? Math.ceil(rem) : Math.max(1, Math.ceil(rem * 24));
+  return 'рубеж ' + mileWord(m.next) + ' через ' + (rem >= 1 ? n + ' ' + plural(n, 'день', 'дня', 'дней') : n + ' ч');
+}
+function figTime(e){ return e.type === 'avoid' ? fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak + ' ' + plural(e.streak, 'день', 'дня', 'дней'); }
+function renderFig(S, d){
+  const e = pickFigExp(S);
+  w.url = SITE + '#exp';
+  w.refreshAfterDate = new Date(Date.now() + 15 * 60000);
+  if (!e){ kicker('Эксперименты' + stale(d)); small('Активных экспериментов нет', 2); return; }
+  const f = figOf(e), lv = expFrac(e);
+  const timeText = t => { const x = t.addText(figTime(e)); x.font = serif(fam === 'small' ? 22 : fam === 'large' ? 34 : 28); x.textColor = ink; x.lineLimit = 2; x.minimumScaleFactor = 0.6; return x; };
+  const subText = t => { const x = t.addText(figSub(e)); x.font = Font.regularSystemFont(fam === 'small' ? 11 : 13); x.textColor = stone; x.lineLimit = 2; x.minimumScaleFactor = 0.7; return x; };
+  if (fam === 'medium'){
+    w.setPadding(12, 14, 12, 16);
+    const row = w.addStack(); row.layoutHorizontally(); row.centerAlignContent();
+    const img = row.addImage(figImage(f, lv, 120)); img.imageSize = new Size(116, 116);
+    row.addSpacer(12);
+    const col = row.addStack(); col.layoutVertically();
+    const k = col.addText(e.title + stale(d)); k.font = Font.regularSystemFont(12); k.textColor = stone; k.lineLimit = 1;
+    col.addSpacer(4); timeText(col); col.addSpacer(4); subText(col);
+    row.addSpacer();
+    return;
+  }
+  const top = w.addStack(); top.addSpacer(); const img = top.addImage(figImage(f, lv, fam === 'large' ? 200 : 76)); img.imageSize = fam === 'large' ? new Size(190, 190) : new Size(72, 72); top.addSpacer();
+  w.addSpacer(fam === 'large' ? 14 : 4);
+  if (fam === 'large'){ const k = w.addText(e.title + stale(d)); k.font = Font.regularSystemFont(13); k.textColor = stone; k.lineLimit = 1; k.centerAlignText(); w.addSpacer(4); }
+  const t1 = timeText(w); t1.centerAlignText(); w.addSpacer(2); const t2 = subText(w); t2.centerAlignText();
 }
 function ringImage(frac, big, label){
   const size = 72, c = size / 2, r = size / 2 - 4;
@@ -197,6 +323,7 @@ function renderAcc(m){
   if (fam === 'accessoryInline'){ const t = w.addText(m.inline || ''); t.lineLimit = 1; t.minimumScaleFactor = 0.6; return; }
   if (fam === 'accessoryCircular'){
     w.addAccessoryWidgetBackground = true; w.setPadding(0, 0, 0, 0);
+    if (m.fig){ w.setPadding(6, 6, 6, 6); const im = w.addImage(figImage(m.fig.f, m.fig.lv, 60, true)); im.centerAlignImage(); return; }
     const img = w.addImage(ringImage(m.ring.frac || 0, m.ring.big || '', m.ring.label || '')); img.centerAlignImage();
     return;
   }
@@ -263,13 +390,15 @@ if (ACC){
     small(S.xp + ' XP, уровень ' + S.level + (S.next ? ', до следующего ' + (S.next - S.xp) : ''), 1);
     w.addSpacer(8); bar(S.frac, accent); w.addSpacer(8);
     small('серия ' + S.streak + ' ' + plural(S.streak, 'день', 'дня', 'дней') + (S.bestStreak > S.streak ? ', лучшая ' + S.bestStreak : '') + ', практика ' + S.practiceStreak + ' ' + plural(S.practiceStreak, 'день', 'дня', 'дней'), 2);
+  } else if (kind === 'fig'){
+    renderFig(S, d);
   } else if (kind === 'exp'){
     kicker('Эксперименты' + stale(d));
     const list = (S.exps || []).slice(0, fam === 'small' ? 1 : fam === 'medium' ? 2 : 5);
     if (!list.length) small('Активных экспериментов нет', 2);
     list.forEach((e, i) => {
       const t = w.addText(e.title); t.font = Font.semiboldSystemFont(14); t.textColor = ink; t.lineLimit = 1;
-      const v = w.addText(e.type === 'avoid' ? 'держусь ' + fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak + ' ' + plural(e.streak, 'день', 'дня', 'дней') + ', в зачет ' + e.okDays); v.font = serif(fam === 'small' ? 18 : 22); v.textColor = ink; v.lineLimit = 1;
+      const v = w.addText(e.type === 'avoid' ? fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak + ' ' + plural(e.streak, 'день', 'дня', 'дней') + ', в зачет ' + e.okDays); v.font = serif(fam === 'small' ? 18 : 22); v.textColor = ink; v.lineLimit = 1;
       bar(expFrac(e), green);
       if (i < list.length - 1) w.addSpacer(8);
     });
@@ -292,7 +421,7 @@ if (ACC){
     if (!ps.length) small('Принципы пока не записаны', 2);
     else big(ps[dayIdx() % ps.length], fam === 'small' ? 15 : fam === 'medium' ? 18 : 22, fam === 'small' ? 5 : 6);
   }
-} else { kicker('Портик'); big('Неизвестный параметр', 18); small('quote, exercise, virtue, doctrine, harbor, ritual, life:дата:80:16:120, memento:дата:80, level, exp, today, word, principle', 4); }
+} else { kicker('Портик'); big('Неизвестный параметр', 18); small('quote, exercise, virtue, doctrine, harbor, ritual, life:дата:80:16:120, memento:дата:80, level, exp, fig, today, word, principle', 4); }
 
 if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(w);
 else if (fam === 'accessoryCircular') await w.presentAccessoryCircular();

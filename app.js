@@ -492,7 +492,7 @@ function sanitizeState(){
     return b;
   });
   state.dict = arr(state.dict).filter(w => obj(w) && typeof w.term === 'string' && w.term.trim()).map(w => { if (!w.id) w.id = 'w' + Math.random().toString(36).slice(2, 9); if (typeof w.addedAt !== 'number') w.addedAt = Date.now(); return w; });
-  state.exps = arr(state.exps).filter(e => obj(e) && e.id && typeof e.title === 'string').map(e => { if (!obj(e.days)) e.days = {}; if (!['active','done','stopped'].includes(e.status)) e.status = 'active'; if (e.type !== 'do') e.type = 'avoid'; if (typeof e.createdAt !== 'number') e.createdAt = Date.now(); if (typeof e.startAt !== 'number') e.startAt = e.createdAt; if (e.fig !== undefined && !(typeof e.fig === 'string' && /^[a-z]+$/.test(e.fig))) delete e.fig; return e; });
+  state.exps = arr(state.exps).filter(e => obj(e) && e.id && typeof e.title === 'string').map(e => { if (!obj(e.days)) e.days = {}; if (!['active','done','stopped'].includes(e.status)) e.status = 'active'; if (e.type !== 'do') e.type = 'avoid'; if (typeof e.createdAt !== 'number') e.createdAt = Date.now(); if (typeof e.startAt !== 'number') e.startAt = e.createdAt; if (e.fig !== undefined && !(typeof e.fig === 'string' && /^[a-z]+$/.test(e.fig))) delete e.fig; if (e.money !== undefined && !obj(e.money)) delete e.money; return e; });
   state.principles = arr(state.principles).map(str).filter(Boolean);
   if (!state.principles.length) state.principles = DEFAULT_PRINCIPLES.slice();
   const T = state.time = obj(state.time) ? state.time : Object.assign({}, TIME_DEFAULT);
@@ -1928,7 +1928,65 @@ function expMile(e){
   if (!next){ const y = Math.floor(d / 365); prev = y * 365; next = prev + 365; passed = EXP_MILES.length + y - 1; }
   return { d, prev, next, passed, frac: Math.min(1, Math.max(0, (d - prev) / (next - prev))) };
 }
+/* Опыт бессрочного эксперимента за n-й засчитанный день: первый месяц каждый день по 5, до года раз в месяц 25, дальше раз в квартал 50. */
+function expDayXp(n){ if (n <= 30) return 5; if (n <= 365) return n % 30 === 0 ? 25 : 0; return (n - 365) % 91 === 0 ? 50 : 0; }
 function expLevel(e){ return e.target ? expProgress(e) : expMile(e).frac; }
+/* Экономия: цена одного раза, сколько раз в день или в неделю. Считается за дни без срыва (у отказа) или сделанные дни (у привычки). */
+const EXP_CURS = ['₽', '$', '€'];
+function expMoney(e){ const m = e.money; if (!m || typeof m !== 'object') return null; const price = Number(m.price) || 0, n = Number(m.n) || 0; if (price <= 0 || n <= 0) return null; const perDay = m.per === 'week' ? n / 7 : n; return { price, n, per: m.per === 'week' ? 'week' : 'day', cur: EXP_CURS.includes(m.cur) ? m.cur : '₽', daily: price * perDay }; }
+function expMoneyDays(e){
+  if (e.type !== 'avoid') return expOkDays(e);
+  const end = e.status === 'active' ? Date.now() : (e.endedAt || Date.now());
+  return Math.max(0, (end - (e.startAt || e.createdAt)) / 86400000 - expFailDays(e));
+}
+function fmtMoney(v, cur){ return fmtNum(v) + ' ' + cur; }
+function expSavedText(e){
+  const m = expMoney(e); if (!m) return 'Укажи цену и сколько раз, и здесь будет сумма';
+  return 'Сэкономлено ' + fmtMoney(m.daily * expMoneyDays(e), m.cur);
+}
+function expSavedSub(e){ const m = expMoney(e); return m ? 'это ' + fmtMoney(m.daily * 30, m.cur) + ' в месяц и ' + fmtMoney(m.daily * 365, m.cur) + ' в год' : ''; }
+function expMoneyBlock(e){
+  const m = e.money || {}, per = m.per === 'week' ? 'week' : 'day', cur = EXP_CURS.includes(m.cur) ? m.cur : '₽';
+  return '<p class="s-h">Экономия</p><div class="money">'
+    + '<p class="money-sum" id="exp-saved">' + esc(expSavedText(e)) + '</p><p class="exp-sub" id="exp-saved-sub">' + esc(expSavedSub(e)) + '</p>'
+    + '<div class="money-row"><div class="field-col"><label for="exp-price">Цена одного раза, ' + esc(cur) + '</label><input id="exp-price" inputmode="decimal" placeholder="например, 1500" value="' + esc(m.price ? String(m.price) : '') + '"></div>'
+    + '<div class="field-col"><label for="exp-n">Сколько раз</label><input id="exp-n" inputmode="decimal" placeholder="1" value="' + esc(m.n ? String(m.n) : '') + '"></div></div>'
+    + '<div class="chips wrap"><button class="chip" data-act="expper" data-id="day" aria-pressed="' + (per === 'day') + '">в день</button><button class="chip" data-act="expper" data-id="week" aria-pressed="' + (per === 'week') + '">в неделю</button>'
+    + EXP_CURS.map(c => '<button class="chip" data-act="expcur" data-id="' + c + '" aria-pressed="' + (c === cur) + '">' + c + '</button>').join('') + '</div></div>';
+}
+/* Шкала здоровья для отказа от курения и кальяна. Сроки и формулировки ВОЗ (who.int, Tobacco: health benefits of smoking cessation, 2020);
+   ВОЗ пишет о курении вообще, про кальян CDC: дым не менее токсичен, чем сигаретный. Отсчет от последнего срыва. */
+const H_MIN = 60000, H_H = 3600000, H_D = 86400000, H_M = 30.44 * H_D, H_Y = 365.25 * H_D;
+const HEALTH = [
+  { from: 0, to: 20 * H_MIN, t: '20 минут', d: 'Пульс и давление снижаются' },
+  { from: 20 * H_MIN, to: 12 * H_H, t: '12 часов', d: 'Угарный газ в крови возвращается к норме' },
+  { from: 12 * H_H, to: 12 * 7 * H_D, t: '2–12 недель', d: 'Кровообращение улучшается, легкие работают лучше' },
+  { from: H_M, to: 9 * H_M, t: '1–9 месяцев', d: 'Кашля и одышки становится меньше' },
+  { from: 9 * H_M, to: H_Y, t: '1 год', d: 'Риск ишемической болезни сердца примерно вдвое ниже, чем у курильщика' },
+  { from: H_Y, to: 5 * H_Y, t: '5 лет', d: 'Риск инсульта снижается до уровня некурящего (у разных людей через 5–15 лет)' },
+  { from: 5 * H_Y, to: 10 * H_Y, t: '10 лет', d: 'Риск рака легких примерно вдвое ниже, чем у курильщика; риск рака рта, горла, пищевода, мочевого пузыря и поджелудочной снижается' },
+  { from: 10 * H_Y, to: 15 * H_Y, t: '15 лет', d: 'Риск ишемической болезни сердца как у некурящего' }
+];
+function expIsSmoke(e){ return e.type === 'avoid' && (EXP_FIG_GUESS[0][0].test(e.title || '') || ['lungs', 'hookah'].includes(e.fig)); }
+function healthBlock(e){
+  const ms = Math.max(0, (e.status === 'active' ? Date.now() : (e.endedAt || Date.now())) - expAnchor(e));
+  const done = HEALTH.filter(h => ms >= h.to).length;
+  const lo = Math.log(20 * H_MIN), hi = Math.log(15 * H_Y);
+  const pos = v => Math.min(100, Math.max(0, (Math.log(Math.max(v, 60000)) - lo) / (hi - lo) * 100));
+  const frac = pos(ms);
+  return '<p class="s-h">Здоровье</p><div class="health" data-health="' + e.id + '">'
+    + '<p class="exp-sub">' + done + ' из ' + HEALTH.length + ' этапов восстановления пройдено' + (e.status === 'active' ? ', отсчет от последнего срыва' : '') + '</p>'
+    + '<div class="hbar" aria-hidden="true"><i style="width:' + frac.toFixed(1) + '%"></i>' + HEALTH.map(h => '<b class="' + (ms >= h.to ? 'on' : '') + '" style="left:' + pos(h.to).toFixed(1) + '%"></b>').join('') + '</div>'
+    + '<div class="hbar-l" aria-hidden="true"><span>20 мин</span><span>1 год</span><span>15 лет</span></div>'
+    + '<ol class="hsteps">' + HEALTH.map(h => {
+        const st = ms >= h.to ? 'on' : ms > h.from ? 'now' : '';
+        const p = st === 'now' ? Math.round((ms - h.from) / (h.to - h.from) * 100) : 0;
+        return '<li class="' + st + '"><span class="ht">' + h.t + '</span><span class="hd">' + esc(h.d) + (st === 'now' ? '<span class="exp-bar"><i style="width:' + p + '%"></i></span>' : '') + '</span></li>';
+      }).join('') + '</ol>'
+    + '<p class="hsrc">Сроки ВОЗ для отказа от курения: <a href="https://www.who.int/news-room/questions-and-answers/item/tobacco-health-benefits-of-smoking-cessation" target="_blank" rel="noopener">who.int</a>. Отдельно про кальян ВОЗ не пишет; по данным CDC, дым кальяна не менее токсичен, чем сигаретный, а угарного газа за сеанс почти в 9 раз больше, чем от одной сигареты: <a href="https://www.cdc.gov/tobacco/other-tobacco-products/hookahs.html" target="_blank" rel="noopener">cdc.gov</a>.</p>'
+    + '</div>';
+}
+function expMoneyRefresh(e){ const a = document.getElementById('exp-saved'), b = document.getElementById('exp-saved-sub'); if (a) a.textContent = expSavedText(e); if (b) b.textContent = expSavedSub(e); }
 function mileName(n){ return n % 365 === 0 && n >= 365 ? (n / 365) + ' ' + plural(n / 365, 'год', 'года', 'лет') : n + ' ' + plural(n, 'день', 'дня', 'дней'); }
 function expSubText(e){
   if (e.target){ const done = Math.min(e.target, e.type === 'avoid' ? Math.max(expOkDays(e), Math.floor(expDaysNow(e))) : expOkDays(e)); return done + ' из ' + e.target + ' ' + plural(e.target, 'дня', 'дней', 'дней') + ', ' + Math.round(expProgress(e) * 100) + '%'; }
@@ -1962,17 +2020,27 @@ function saveExps(){ lsSet(LS_EXPS, state.exps); }
 function lastFailFromDays(e){ const ks = Object.keys(e.days || {}).filter(k => e.days[k] === 'fail').sort(); if (!ks.length) return null; const d = parseDate(ks[ks.length - 1]); return d ? d.getTime() + 12 * 3600000 : null; }
 function expById(id){ return state.exps.find(e => e.id === id); }
 function expAnchor(e){ return Math.max(e.startAt || e.createdAt, e.lastFail || 0); }
-function expOkDays(e){ return Object.values(e.days || {}).filter(v => v === 'ok').length; }
+/* Дни эксперимента. У отказа каждый день от старта до сегодня (или до завершения) без срыва засчитывается сам, отмечать не нужно. */
+function expDays(e){
+  const raw = e.days || {};
+  if (e.type !== 'avoid') return raw;
+  const out = Object.assign({}, raw);
+  const d = new Date(e.startAt || e.createdAt); d.setHours(12, 0, 0, 0);
+  const endK = dayKey(new Date(e.status === 'active' ? Date.now() : (e.endedAt || Date.now())));
+  for (let i = 0; i < 4000 && dayKey(d) <= endK; i++){ const k = dayKey(d); if (!out[k]) out[k] = 'ok'; d.setDate(d.getDate() + 1); }
+  return out;
+}
+function expOkDays(e){ return Object.values(expDays(e)).filter(v => v === 'ok').length; }
 function expFailDays(e){ return Object.values(e.days || {}).filter(v => v === 'fail').length; }
 function expStreak(e){
-  const d = new Date(); let n = 0;
-  if ((e.days || {})[dayKey(d)] !== 'ok') d.setDate(d.getDate() - 1);
-  while ((e.days || {})[dayKey(d)] === 'ok'){ n++; d.setDate(d.getDate() - 1); }
+  const d = new Date(), days = expDays(e); let n = 0;
+  if (days[dayKey(d)] !== 'ok') d.setDate(d.getDate() - 1);
+  while (days[dayKey(d)] === 'ok'){ n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 function expBest(e){
-  const keys = Object.keys(e.days || {}).sort(); let best = 0, cur = 0, prev = null;
-  keys.forEach(k => { if (e.days[k] !== 'ok'){ cur = 0; prev = null; return; } const d = parseDate(k); if (prev && Math.round((d - prev) / 86400000) === 1) cur++; else cur = 1; best = Math.max(best, cur); prev = d; });
+  const days = expDays(e), keys = Object.keys(days).sort(); let best = 0, cur = 0, prev = null;
+  keys.forEach(k => { if (days[k] !== 'ok'){ cur = 0; prev = null; return; } const d = parseDate(k); if (prev && Math.round((d - prev) / 86400000) === 1) cur++; else cur = 1; best = Math.max(best, cur); prev = d; });
   return best;
 }
 function fmtElapsed(ms){
@@ -1984,7 +2052,7 @@ function fmtElapsed(ms){
   return m + ' мин';
 }
 function expTimerText(e){
-  if (e.type === 'avoid'){ if (e.status !== 'active') return expOkDays(e) + ' ' + plural(expOkDays(e), 'день', 'дня', 'дней') + ' чисто'; return 'держусь ' + fmtElapsed(Date.now() - expAnchor(e)); }
+  if (e.type === 'avoid'){ if (e.status !== 'active') return expOkDays(e) + ' ' + plural(expOkDays(e), 'день', 'дня', 'дней') + ' чисто'; return fmtElapsed(Date.now() - expAnchor(e)); }
   const s = expStreak(e);
   return 'серия ' + s + ' ' + plural(s, 'день', 'дня', 'дней');
 }
@@ -1997,10 +2065,10 @@ function expTodayMark(e){ return (e.days || {})[today()] || null; }
 function heatStrip(e, weeks){
   const n = weeks * 7; const cells = []; const start = new Date(); start.setDate(start.getDate() - (n - 1));
   const dow = (start.getDay() + 6) % 7; start.setDate(start.getDate() - dow);
-  const total = n + dow; const tk = today();
+  const total = n + dow; const tk = today(); const days = expDays(e);
   for (let i = 0; i < total; i++){
     const d = new Date(start); d.setDate(start.getDate() + i); const k = dayKey(d);
-    const v = (e.days || {})[k]; const future = k > tk;
+    const v = days[k]; const future = k > tk;
     cells.push('<i class="' + (v === 'ok' ? 'ok' : v === 'fail' ? 'fail' : '') + (k === tk ? ' today' : '') + '"' + (future ? ' style="opacity:.3"' : '') + ' title="' + k + '"></i>');
   }
   return '<div class="heat" aria-label="Календарь эксперимента">' + cells.join('') + '</div>';
@@ -2009,7 +2077,7 @@ function expCard(e, compact){
   const mark = expTodayMark(e), active = e.status === 'active';
   let actions = '';
   if (active){
-    if (e.type === 'avoid') actions = '<button class="btn ' + (mark === 'ok' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':ok">Держусь</button><button class="btn ' + (mark === 'fail' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':fail">Сорвался</button>';
+    if (e.type === 'avoid') actions = mark === 'fail' ? '<span class="exp-done">Сегодня срыв, таймер с нуля</span>' : '';
     else actions = '<button class="btn ' + (mark === 'ok' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':ok">Сделал</button><button class="btn ' + (mark === 'fail' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':fail">Пропустил</button>';
   } else actions = '<span class="exp-done">' + (e.status === 'done' ? '<b>Завершен</b>' : '<b>Остановлен</b>') + ', ' + expOkDays(e) + ' ' + plural(expOkDays(e), 'день', 'дня', 'дней') + ' в зачет</span>';
   return '<div class="exp">'
@@ -2017,7 +2085,7 @@ function expCard(e, compact){
     + (compact ? '' : '<button class="iconbtn" data-act="expopen" data-id="' + e.id + '" aria-label="Подробнее">›</button>') + '</div>'
     + '<div class="exp-body"><button class="exp-fig" data-act="expopen" data-id="' + e.id + '" aria-label="Подробнее">' + figSvg(expFig(e), expLevel(e), { exp: e.id }) + '</button>'
     + '<div class="exp-info"><div class="exp-timer" data-exp="' + e.id + '">' + esc(expTimerText(e)) + '</div><div class="exp-sub" data-expsub="' + e.id + '">' + esc(expSubText(e)) + '</div></div></div>'
-    + '<div class="exp-actions">' + actions + '</div>'
+    + (actions ? '<div class="exp-actions">' + actions + '</div>' : '')
     + '</div>';
 }
 function renderExperiments(){
@@ -2051,13 +2119,17 @@ function expDetailBody(s){
     + '<div class="stat4"><div><b>' + ok + '</b><span>' + plural(ok, 'день', 'дня', 'дней') + ' в зачет</span></div><div><b>' + fail + '</b><span>' + plural(fail, 'срыв', 'срыва', 'срывов') + '</span></div><div><b>' + best + '</b><span>лучшая серия</span></div><div><b>' + rate + '%</b><span>успех</span></div></div>'
     + '<p class="s-h">Последние 10 недель</p>' + heatStrip(e, 10)
     + '<div class="heat-legend"><span><i class="ok" style="background:var(--v-justice)"></i>в зачет</span><span><i style="background:var(--accent)"></i>срыв</span><span><i style="background:var(--rule)"></i>без отметки</span></div>'
+    + (expIsSmoke(e) ? healthBlock(e) : '')
+    + expMoneyBlock(e)
     + '<p class="s-h">Фигурка</p>' + (s.figs ? figPicker(expFig(e).id) + '<div class="exp-actions" style="margin-top:10px"><button class="btn ghost" data-act="expfigsoff">Оставить как есть</button></div>' : '<div class="exp-actions"><button class="btn ghost" data-act="expfigs" data-id="' + e.id + '">' + esc(expFig(e).n) + ', сменить</button></div>');
   if (e.status === 'active'){
     const mark = expTodayMark(e);
-    h += '<p class="s-h">Сегодня</p><div class="exp-actions">'
-      + '<button class="btn ' + (mark === 'ok' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':ok">' + (e.type === 'avoid' ? 'Держусь' : 'Сделал') + '</button>'
-      + '<button class="btn ' + (mark === 'fail' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':fail">' + (e.type === 'avoid' ? 'Сорвался' : 'Пропустил') + '</button></div>'
-      + '<p class="s-h">Управление</p><div class="exp-actions"><button class="btn ghost" data-act="expfinish" data-id="' + e.id + '">Завершить</button><button class="btn ghost" data-act="expstop" data-id="' + e.id + '">Остановить</button><button class="btn ghost" data-act="expdel" data-id="' + e.id + '">' + (s.confirmDel ? 'Точно удалить?' : 'Удалить') + '</button></div>';
+    if (e.type !== 'avoid') h += '<p class="s-h">Сегодня</p><div class="exp-actions">'
+      + '<button class="btn ' + (mark === 'ok' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':ok">Сделал</button>'
+      + '<button class="btn ' + (mark === 'fail' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':fail">Пропустил</button></div>';
+    h += '<p class="s-h">Управление</p><div class="exp-actions">'
+      + (e.type === 'avoid' ? '<button class="btn ghost" data-act="expmark" data-id="' + e.id + ':fail">' + (mark === 'fail' ? 'Снять срыв за сегодня' : 'Был срыв') + '</button>' : '')
+      + '<button class="btn ghost" data-act="expfinish" data-id="' + e.id + '">Завершить</button><button class="btn ghost" data-act="expstop" data-id="' + e.id + '">Остановить</button><button class="btn ghost" data-act="expdel" data-id="' + e.id + '">' + (s.confirmDel ? 'Точно удалить?' : 'Удалить') + '</button></div>';
   } else {
     h += '<p class="s-h">Управление</p><div class="exp-actions"><button class="btn ghost" data-act="expresume" data-id="' + e.id + '">Возобновить</button><button class="btn ghost" data-act="expdel" data-id="' + e.id + '">' + (s.confirmDel ? 'Точно удалить?' : 'Удалить') + '</button></div>';
   }
@@ -2070,6 +2142,7 @@ function startExpTicker(){
     const els = document.querySelectorAll('.exp-timer[data-exp]');
     if (!els.length) return;
     els.forEach(el => { const e = expById(el.dataset.exp); if (e) el.textContent = expTimerText(e); });
+    if (state.sheet && state.sheet.mode === 'exp'){ const e = expById(state.sheet.id); if (e) expMoneyRefresh(e); }
     document.querySelectorAll('[data-expsub]').forEach(el => { const e = expById(el.dataset.expsub); if (e) el.textContent = expSubText(e); });
     document.querySelectorAll('svg.fig[data-exp]').forEach(svg => { const e = expById(svg.dataset.exp), g = svg.querySelector('.fig-lvl'); if (e && g) g.style.transform = 'translateY(' + figY(expFig(e), expLevel(e)).toFixed(2) + 'px)'; });
   }, 15000);
@@ -2122,7 +2195,8 @@ function xpData(){
     else if (e.kind === 'note') add('note', 5, e.createdAt);
   });
   state.exps.forEach(e => {
-    Object.keys(e.days || {}).forEach(k => { if (e.days[k] === 'ok'){ const d = parseDate(k); add('exp', 5, d ? d.getTime() : 0); } });
+    const days = expDays(e); let nth = 0;
+    Object.keys(days).sort().forEach(k => { if (days[k] !== 'ok') return; nth++; const v = e.target ? 5 : expDayXp(nth); if (v){ const d = parseDate(k); add('exp', v, d ? d.getTime() : 0); } });
     if (e.status === 'done') add('exp', 50, e.endedAt || Date.now());
   });
   state.dict.forEach(w => add('words', 2, w.addedAt));
@@ -2185,7 +2259,7 @@ function renderProgress(){
   const wk = lastWeeks(12);
   const labels = wk.map((k, i) => (i % 2 === 0 || i === wk.length - 1) ? k.slice(8, 10) + '.' + k.slice(5, 7) : '');
   const xpVals = wk.map(k => x.weeks[k] || 0);
-  const expVals = wk.map(k => state.exps.reduce((a, e) => a + Object.keys(e.days || {}).filter(d => e.days[d] === 'ok' && weekKey(parseDate(d).getTime()) === k).length, 0));
+  const expVals = wk.map(k => state.exps.reduce((a, e) => { const days = expDays(e); return a + Object.keys(days).filter(d => days[d] === 'ok' && weekKey(parseDate(d).getTime()) === k).length; }, 0));
   const names = { note:'Заметки и мысли', visits:'Дни в Портике', voyage:'Пристани на море философии', morning:'Утренние подготовки', evening:'Вечерние разборы', exercise:'Упражнения', rating:'Самооценки', exp:'Эксперименты', words:'Слова в словаре', books:'Чтение', time:'Учет времени' };
   const earned = BADGES.filter(b => b.ok()), locked = BADGES.filter(b => !b.ok());
   const vs = visitStreak(), best = Math.max(bestVisitStreak(), Number((state.visits || {}).best || 0)), ps = streak(), vd = visitDays().length;
@@ -3103,7 +3177,7 @@ async function importFile(file){
   }
   if (Array.isArray(data.exps)){
     const have = new Set(state.exps.map(e => e.id));
-    data.exps.forEach(e => { if (e && e.id && !have.has(e.id)) state.exps.push(e); else if (e && e.id){ const m = state.exps.find(x => x.id === e.id); if (m && e.days) m.days = Object.assign({}, e.days, m.days); if (m && e.fig && !m.fig) m.fig = e.fig; } });
+    data.exps.forEach(e => { if (e && e.id && !have.has(e.id)) state.exps.push(e); else if (e && e.id){ const m = state.exps.find(x => x.id === e.id); if (m && e.days) m.days = Object.assign({}, e.days, m.days); if (m && e.fig && !m.fig) m.fig = e.fig; if (m && e.money && !m.money) m.money = e.money; } });
     saveExps();
   }
   if (data.home && typeof data.home === 'object'){ state.home = { order: Array.isArray(data.home.order) ? data.home.order.filter(x => typeof x === 'string') : [], off: Array.isArray(data.home.off) ? data.home.off.filter(x => typeof x === 'string') : [] }; lsSet(LS_HOME, state.home); }
@@ -3511,6 +3585,11 @@ async function onAct(b){
   }
   if (act === 'expopen') return pushSheet({ mode:'exp', theme:'t-page', id });
   if (act === 'expfigs'){ state.sheet.figs = true; return renderSheet(true); }
+  if (act === 'expper' || act === 'expcur'){
+    const e = state.sheet && expById(state.sheet.id); if (!e) return;
+    e.money = Object.assign({}, e.money || {}, act === 'expper' ? { per: id === 'week' ? 'week' : 'day' } : { cur: EXP_CURS.includes(id) ? id : '₽' });
+    saveExps(); return renderSheet(true);
+  }
   if (act === 'expfigsoff'){ state.sheet.figs = false; return renderSheet(true); }
   if (act === 'expfig'){
     if (!EXP_FIGMAP[id] || !state.sheet) return;
@@ -3644,6 +3723,12 @@ document.addEventListener('input', ev => {
   if (el.id === 'note-text' && state.sheet && state.sheet.mode === 'note'){ state.sheet.text = el.value; return; }
   if (el.id === 'exp-title' && state.sheet){ state.sheet.title = el.value; return; }
   if (el.id === 'exp-why' && state.sheet){ state.sheet.why = el.value; return; }
+  if ((el.id === 'exp-price' || el.id === 'exp-n') && state.sheet && state.sheet.mode === 'exp'){
+    const e = expById(state.sheet.id); if (!e) return;
+    const v = Math.max(0, Math.min(1e7, Number(String(el.value).replace(/\s/g, '').replace(',', '.')) || 0));
+    e.money = Object.assign({}, e.money || {}, el.id === 'exp-price' ? { price: v } : { n: v });
+    expMoneyRefresh(e); clearTimeout(document._mT); document._mT = setTimeout(saveExps, 400); return;
+  }
   if (el.id === 'cut'){
     state.time.cut = Number(el.value) / 100;
     const a = document.getElementById('cut-val'); if (a) a.textContent = el.value + '%';

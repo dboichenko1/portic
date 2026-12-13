@@ -2091,6 +2091,33 @@ function mileTrack(e){
   const m = expMile(e); const extra = m.next > 365 ? [m.next] : [];
   return '<div class="miles" aria-label="Рубежи">' + EXP_MILES.concat(extra).map(n => '<span class="' + (m.d >= n ? 'on' : n === m.next ? 'next' : '') + '">' + (n >= 365 && n % 365 === 0 ? (n / 365) + ' г' : n) + '</span>').join('') + '</div>';
 }
+/* Слово стоиков для воли. Новые переводы сверены с текстами в Wikisource: Эпиктет в переводе Лонга (Беседы II.18, Энхиридион 34),
+   Сенека в переводе Гаммира (письма 16, 18, 39, 83), Марк в переводе Лонга (V.1). Остальные взяты из общего корпуса Портика. */
+const WILL_QUOTES = [
+  { t:'Не корми привычку: не подбрасывай ей ничего, от чего она растет.', r:'Эпиктет, Беседы II.18' },
+  { t:'Сначала успокойся и считай дни, когда не гневался: «Раньше я поддавался страсти каждый день, теперь через день, потом раз в три дня, раз в четыре». А продержался тридцать дней, принеси жертву богу.', r:'Эпиктет, Беседы II.18' },
+  { t:'Всякая привычка и способность укрепляется соответствующими делами.', r:'Эпиктет, Беседы II.18' },
+  { t:'Если представилось какое-то удовольствие, берегись, чтобы оно тебя не увлекло. Подумай о двух временах: когда будешь наслаждаться и когда потом будешь каяться и упрекать себя. И о том, как обрадуешься и похвалишь себя, если воздержишься.', r:'Эпиктет, Энхиридион 34' },
+  { t:'Поставь на другую сторону мысль о том, насколько лучше знать, что ты одержал эту победу.', r:'Эпиктет, Энхиридион 34' },
+  { t:'Несчастнее всего те, у кого лишнее стало необходимым. Они рабы своих удовольствий, а не наслаждаются ими.', r:'Сенека, Письма к Луцилию 39' },
+  { t:'Живешь по природе, никогда не будешь беден; живешь по мнению, никогда не будешь богат. Потребности природы малы, запросы мнения безграничны.', r:'Сенека, Письма к Луцилию 16, слова Эпикура' },
+  { t:'Отведи несколько дней, когда будешь довольствоваться самой скудной и дешевой едой, и спрашивай себя: этого ли я боялся?', r:'Сенека, Письма к Луцилию 18' },
+  { t:'Пьянство не что иное, как добровольно принятое безумие.', r:'Сенека, Письма к Луцилию 83', only: 'glass' },
+  { t:'Утром, когда встаешь неохотно, держи наготове мысль: я встаю на дело человека.', r:'Марк Аврелий, Размышления 5.1' },
+  { t:'Не свободен тот, кто не владеет собой.', r:'Эпиктет, фрагменты' },
+  { t:'Ум, свободный от страстей, это крепость. У человека нет ничего надежнее, где укрыться.', r:'Марк Аврелий, Размышления 8.48' },
+  { t:'Болезнь мешает телу, но не воле, если воля сама того не захочет.', r:'Эпиктет, Энхиридион 9' },
+  { t:'Философия учит делать, а не говорить.', r:'Сенека, Письма к Луцилию 20' },
+  { t:'Хватит рассуждать о том, каким должен быть хороший человек. Будь им.', r:'Марк Аврелий, Размышления 10.16' }
+];
+function willQuote(shift, e){ const list = e ? WILL_QUOTES.filter(q => !q.only || q.only === expFig(e).id) : WILL_QUOTES; return list[(dailyPick(list.length, dayIdx(), 3) + (shift || 0)) % list.length]; }
+function willQuoteHtml(q){ return '<figure class="wq"><blockquote>' + esc(q.t) + '</blockquote><figcaption>' + esc(q.r) + '</figcaption></figure>'; }
+function willSection(){
+  const sh = state.wq || 0;
+  return '<div class="spacer"></div><h2 class="sec-title">Слово стоиков</h2><div class="wq-box" id="wq-box">' + willQuoteHtml(willQuote(sh)) + '</div>'
+    + '<div class="exp-actions"><button class="btn ghost" data-act="wqnext">Еще</button><button class="btn ghost" data-act="wqall">' + (state.wqAll ? 'Свернуть' : 'Все цитаты, ' + WILL_QUOTES.length) + '</button></div>'
+    + (state.wqAll ? '<div class="wq-list">' + WILL_QUOTES.map(willQuoteHtml).join('') + '</div>' : '');
+}
 function saveExps(){ lsSet(LS_EXPS, state.exps); }
 function lastFailFromDays(e){ const ks = Object.keys(e.days || {}).filter(k => e.days[k] === 'fail').sort(); if (!ks.length) return null; const d = parseDate(ks[ks.length - 1]); return d ? d.getTime() + 12 * 3600000 : null; }
 function expById(id){ return state.exps.find(e => e.id === id); }
@@ -2169,6 +2196,7 @@ function renderExperiments(){
     + '<div class="lib-actions"><button class="btn primary" data-act="expnew">Новый эксперимент</button></div>';
   if (!act.length && !past.length) h += '<p class="empty">Пока ничего. Начни с малого: один отказ на семь дней.</p>';
   h += act.map(e => expCard(e, false)).join('');
+  h += willSection();
   if (past.length) h += '<div class="spacer"></div><h2 class="sec-title">Завершенные</h2><div style="margin-top:12px">' + past.sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0)).map(e => expCard(e, false)).join('') + '</div>';
   return h;
 }
@@ -2191,6 +2219,7 @@ function expDetailBody(s){
     + '<div class="exp-hero">' + figSvg(expFig(e), expLevel(e), { exp: e.id, stage: expStage(e) }) + '<div><p class="exp-timer" data-exp="' + e.id + '" style="font-size:clamp(26px,7.4vw,36px)">' + esc(expTimerText(e)) + '</p><p class="exp-sub" data-expsub="' + e.id + '">' + esc(expSubText(e)) + '</p></div></div>'
     + (e.target ? '<span class="exp-bar"><i style="width:' + Math.round(expProgress(e) * 100) + '%"></i></span>' : mileTrack(e))
     + (e.why ? '<p class="principle" style="margin:14px 0 6px">' + esc(e.why) + '</p>' : '')
+    + (e.status === 'active' ? willQuoteHtml(willQuote(0, e)) : '')
     + '<div class="stat4"><div><b>' + ok + '</b><span>' + plural(ok, 'день', 'дня', 'дней') + ' в зачет</span></div><div><b>' + fail + '</b><span>' + plural(fail, 'срыв', 'срыва', 'срывов') + '</span></div><div><b>' + best + '</b><span>лучшая серия</span></div><div><b>' + rate + '%</b><span>успех</span></div></div>'
     + '<p class="s-h">Последние 10 недель</p>' + heatStrip(e, 10)
     + '<div class="heat-legend"><span><i class="ok" style="background:var(--v-justice)"></i>в зачет</span><span><i style="background:var(--accent)"></i>срыв</span><span><i style="background:var(--rule)"></i>без отметки</span></div>'
@@ -3669,6 +3698,8 @@ async function onAct(b){
     saveExps(); closeAll(); state.tab = 'practice'; state.sub.practice = 'exp'; lsSet(LS_SUB, state.sub); renderMain(); window.scrollTo(0, 0); toast('Эксперимент начат. Срыв это не конец, а данные'); return;
   }
   if (act === 'expopen') return pushSheet({ mode:'exp', theme:'t-page', id });
+  if (act === 'wqnext'){ state.wq = (state.wq || 0) + 1; const b = document.getElementById('wq-box'); if (b) b.innerHTML = willQuoteHtml(willQuote(state.wq)); return; }
+  if (act === 'wqall'){ state.wqAll = !state.wqAll; return renderMain(); }
   if (act === 'expfigs'){ state.sheet.figs = true; return renderSheet(true); }
   if (act === 'expper' || act === 'expcur'){
     const e = state.sheet && expById(state.sheet.id); if (!e) return;

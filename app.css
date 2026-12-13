@@ -520,6 +520,10 @@ textarea{width:100%;font:inherit;color:inherit;resize:none;overflow:hidden;line-
 .hsteps .exp-bar{margin:6px 0 0}
 .hsrc{font-size:12px;color:var(--stone);line-height:1.45;margin:8px 0 0}
 .hsrc a{color:inherit;text-decoration:underline}
+.wq{margin:14px 0 10px;padding:2px 0 2px 16px;border-left:2px solid var(--v-justice)}
+.wq blockquote{margin:0;font-family:var(--body);font-style:italic;font-size:17px;line-height:1.45;color:var(--ink)}
+.wq figcaption{margin-top:6px;font-size:13px;color:var(--stone)}
+.wq-list .wq{margin:16px 0}
 .money-sum{font-family:var(--display);font-size:clamp(22px,6.4vw,28px);color:var(--ink);line-height:1.15;margin:0 0 4px;font-variant-numeric:tabular-nums}
 .mchart{position:relative;margin:12px 0 4px;touch-action:pan-y}
 .mchart svg{display:block;width:100%;height:auto;overflow:visible}

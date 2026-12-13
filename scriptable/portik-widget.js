@@ -20,7 +20,7 @@
 const SITE_RAW = 'https://ник.github.io/portik/'; // впиши адрес своего Портика
 /* берем только адрес сайта: без ?параметров, #якоря и имени файла вроде w.html или index.html */
 const SITE = SITE_RAW.trim().replace(/[?#].*$/, '').replace(/\/[^\/]*\.[a-z0-9]+$/i, '').replace(/\/+$/, '') + '/';
-const VERSION = 'виджет v9';
+const VERSION = 'виджет v10';
 
 const param = (args.widgetParameter || 'quote').trim();
 const parts = param.split(':');
@@ -242,15 +242,16 @@ function clipY(poly, y0, y1){
   const cut = (pts, keep, yy) => { const out = []; for (let k = 0; k < pts.length; k++){ const a = pts[k], b = pts[(k + 1) % pts.length], ia = keep(a[1]), ib = keep(b[1]); if (ia) out.push(a); if (ia !== ib){ const s = (yy - a[1]) / (b[1] - a[1]); out.push([a[0] + (b[0] - a[0]) * s, yy]); } } return out; };
   return cut(cut(poly, v => v >= y0, y0), v => v <= y1, y1);
 }
-function figImage(f, level, px, mono){
-  const dark = mono || Device.isUsingDarkAppearance();
-  const line = mono ? new Color('#FFFFFF', 1) : new Color(dark ? '#FFFFFF' : '#000000', 0.85);
+/* part: 'fill' только заливка, 'line' только контур (белый, его красит tintColor под тему), иначе все белым для экрана блокировки.
+   Тему внутри картинки не определяем: Device.isUsingDarkAppearance() в виджете врет, и контур выходил черным по черному. */
+function figImage(f, level, px, mono, part){
+  const line = new Color('#FFFFFF', 1);
   const ctx = new DrawContext(); ctx.size = new Size(px, px); ctx.opaque = false; ctx.respectScreenScale = true;
   const k = px / 120, P = (x, y) => new Point(x * k, y * k);
   const path = polys => { const p = new Path(); polys.forEach(pl => { if (pl.length < 3) return; p.move(P(pl[0][0], pl[0][1])); pl.slice(1).forEach(q => p.addLine(P(q[0], q[1]))); p.closeSubpath(); }); return p; };
   const body = figPolys(f.body), lv = Math.max(0, Math.min(1, level || 0)), top = f.bottom - (f.bottom - f.top) * lv;
-  if (lv > 0){
-    const c1 = dark ? [0xC9, 0xEE, 0xDC] : [0x8F, 0xC9, 0xB2], c2 = dark ? [0x5F, 0xB8, 0x95] : [0x1E, 0x4D, 0x3E];
+  if (lv > 0 && part !== 'line'){
+    const c1 = [0xA8, 0xE0, 0xC6], c2 = [0x2A, 0x7A, 0x5C];
     const n = mono ? 1 : 10, h = (f.bottom + 2 - top) / n;
     for (let b = 0; b < n; b++){
       const s = b / (n - 1), rgb = c1.map((v, j) => Math.round(v + (c2[j] - v) * s));
@@ -258,12 +259,20 @@ function figImage(f, level, px, mono){
       ctx.addPath(path(body.map(pl => clipY(pl, top + b * h - 0.3, top + (b + 1) * h + 0.3)))); ctx.fillPath();
     }
   }
+  if (part === 'fill') return ctx.getImage();
   ctx.setStrokeColor(line); ctx.setLineWidth(3.2 * k); ctx.addPath(path(body)); ctx.strokePath();
   if (f.decor){
     ctx.setLineWidth(2.2 * k);
     f.decor.split(/(?=M)/).forEach(seg => { figPolys(seg).forEach(pl => { const p = new Path(); p.move(P(pl[0][0], pl[0][1])); pl.slice(1).forEach(q => p.addLine(P(q[0], q[1]))); ctx.addPath(p); ctx.strokePath(); }); });
   }
   return ctx.getImage();
+}
+/* заливка фоном стека, поверх контур, перекрашенный в цвет текста текущей темы */
+function figView(parent, f, lv, px, show){
+  const st = parent.addStack(); st.size = new Size(show, show); st.setPadding(0, 0, 0, 0);
+  st.backgroundImage = figImage(f, lv, px, false, 'fill');
+  const im = st.addImage(figImage(f, lv, px, false, 'line')); im.imageSize = new Size(show, show); im.tintColor = ink;
+  return st;
 }
 function pickFigExp(S){
   const list = (S && S.exps) || [], q = (parts.slice(1).join(':') || '').trim().toLowerCase();
@@ -294,7 +303,7 @@ function renderFig(S, d){
   if (fam === 'medium'){
     w.setPadding(12, 14, 12, 16);
     const row = w.addStack(); row.layoutHorizontally(); row.centerAlignContent();
-    const img = row.addImage(figImage(f, lv, 120)); img.imageSize = new Size(116, 116);
+    figView(row, f, lv, 120, 116);
     row.addSpacer(12);
     const col = row.addStack(); col.layoutVertically();
     const k = col.addText(e.title + stale(d)); k.font = Font.regularSystemFont(12); k.textColor = stone; k.lineLimit = 1;
@@ -302,7 +311,7 @@ function renderFig(S, d){
     row.addSpacer();
     return;
   }
-  const top = w.addStack(); top.addSpacer(); const img = top.addImage(figImage(f, lv, fam === 'large' ? 200 : 76)); img.imageSize = fam === 'large' ? new Size(190, 190) : new Size(72, 72); top.addSpacer();
+  const top = w.addStack(); top.addSpacer(); figView(top, f, lv, fam === 'large' ? 200 : 80, fam === 'large' ? 190 : 76); top.addSpacer();
   w.addSpacer(fam === 'large' ? 14 : 4);
   if (fam === 'large'){ const k = w.addText(e.title + stale(d)); k.font = Font.regularSystemFont(13); k.textColor = stone; k.lineLimit = 1; k.centerAlignText(); w.addSpacer(4); }
   const t1 = timeText(w); t1.centerAlignText(); w.addSpacer(2); const t2 = subText(w); t2.centerAlignText();

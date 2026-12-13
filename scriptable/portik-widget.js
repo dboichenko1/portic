@@ -164,12 +164,22 @@ function accModel(kind, D, B){
     const e = (S.exps || [])[0];
     if (!e) return { inline: 'Экспериментов нет', title: 'Эксперименты', lines: ['активных нет'], ring: { frac: 0, big: '0', label: 'эксп.' } };
     const days = e.type === 'avoid' ? Math.floor((Date.now() - e.anchor) / 86400000) : e.streak;
-    const frac = e.target ? Math.min(1, (e.type === 'avoid' ? Math.max(e.okDays, (Date.now() - e.anchor) / 86400000) : e.okDays) / e.target) : 0;
-    return { inline: e.title + ': ' + (e.type === 'avoid' ? fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak), title: e.title, lines: [e.type === 'avoid' ? 'держусь ' + fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak + ' ' + plural(e.streak, 'день', 'дня', 'дней')], bar: e.target ? frac : null, ring: { frac, big: String(days), label: 'дней' } };
+    const frac = expFrac(e);
+    return { inline: e.title + ': ' + (e.type === 'avoid' ? fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak), title: e.title, lines: [e.type === 'avoid' ? 'держусь ' + fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak + ' ' + plural(e.streak, 'день', 'дня', 'дней')], bar: frac, ring: { frac, big: String(days), label: 'дней' } };
   }
   if (kind === 'word'){ const ws = (S.words || []).filter(x => x.term); if (!ws.length) return need('словарь пуст'); const x = ws[(dayIdx() * 13) % ws.length]; return { inline: x.term + ': ' + (x.tr || ''), title: x.term, lines: [x.tr || x.def || ''], ring: { frac: 0, big: initials(x.term), label: 'слово' } }; }
   if (kind === 'principle'){ const ps = (S.principles || []).filter(Boolean); if (!ps.length) return need('принципов нет'); const pr = ps[dayIdx() % ps.length]; return { inline: pr, title: null, lines: [pr], ring: { frac: 0, big: 'П', label: 'принцип' } }; }
   return need('параметр?');
+}
+/* Как в приложении: с целью доля цели, без срока доля пути до следующего рубежа (1, 3, 7, 14 ... 365 дней, дальше каждый год). */
+const EXP_MILES = [1, 3, 7, 14, 21, 30, 45, 60, 90, 120, 150, 180, 240, 300, 365];
+function expFrac(e){
+  const d = e.type === 'avoid' ? Math.max(0, (Date.now() - e.anchor) / 86400000) : e.streak;
+  if (e.target) return Math.min(1, (e.type === 'avoid' ? Math.max(e.okDays, d) : e.okDays) / e.target);
+  let prev = 0, next = 0;
+  for (const m of EXP_MILES){ if (d < m){ next = m; break; } prev = m; }
+  if (!next){ prev = Math.floor(d / 365) * 365; next = prev + 365; }
+  return Math.min(1, Math.max(0, (d - prev) / (next - prev)));
 }
 function ringImage(frac, big, label){
   const size = 72, c = size / 2, r = size / 2 - 4;
@@ -260,7 +270,7 @@ if (ACC){
     list.forEach((e, i) => {
       const t = w.addText(e.title); t.font = Font.semiboldSystemFont(14); t.textColor = ink; t.lineLimit = 1;
       const v = w.addText(e.type === 'avoid' ? 'держусь ' + fmtElapsed(Date.now() - e.anchor) : 'серия ' + e.streak + ' ' + plural(e.streak, 'день', 'дня', 'дней') + ', в зачет ' + e.okDays); v.font = serif(fam === 'small' ? 18 : 22); v.textColor = ink; v.lineLimit = 1;
-      if (e.target){ bar(Math.min(1, (e.type === 'avoid' ? Math.max(e.okDays, (Date.now() - e.anchor) / 86400000) : e.okDays) / e.target), green); }
+      bar(expFrac(e), green);
       if (i < list.length - 1) w.addSpacer(8);
     });
   } else if (kind === 'today'){

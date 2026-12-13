@@ -492,7 +492,7 @@ function sanitizeState(){
     return b;
   });
   state.dict = arr(state.dict).filter(w => obj(w) && typeof w.term === 'string' && w.term.trim()).map(w => { if (!w.id) w.id = 'w' + Math.random().toString(36).slice(2, 9); if (typeof w.addedAt !== 'number') w.addedAt = Date.now(); return w; });
-  state.exps = arr(state.exps).filter(e => obj(e) && e.id && typeof e.title === 'string').map(e => { if (!obj(e.days)) e.days = {}; if (!['active','done','stopped'].includes(e.status)) e.status = 'active'; if (e.type !== 'do') e.type = 'avoid'; if (typeof e.createdAt !== 'number') e.createdAt = Date.now(); if (typeof e.startAt !== 'number') e.startAt = e.createdAt; return e; });
+  state.exps = arr(state.exps).filter(e => obj(e) && e.id && typeof e.title === 'string').map(e => { if (!obj(e.days)) e.days = {}; if (!['active','done','stopped'].includes(e.status)) e.status = 'active'; if (e.type !== 'do') e.type = 'avoid'; if (typeof e.createdAt !== 'number') e.createdAt = Date.now(); if (typeof e.startAt !== 'number') e.startAt = e.createdAt; if (e.fig !== undefined && !(typeof e.fig === 'string' && /^[a-z]+$/.test(e.fig))) delete e.fig; return e; });
   state.principles = arr(state.principles).map(str).filter(Boolean);
   if (!state.principles.length) state.principles = DEFAULT_PRINCIPLES.slice();
   const T = state.time = obj(state.time) ? state.time : Object.assign({}, TIME_DEFAULT);
@@ -1880,6 +1880,84 @@ const EXP_PRESETS = [
   { title:'Холодный душ', type:'do' }, { title:'Подъем до 7', type:'do' }, { title:'20 минут чтения', type:'do' }, { title:'Пешком вместо такси', type:'do' }, { title:'10 минут тишины', type:'do' }, { title:'Вечерний разбор', type:'do' }
 ];
 const EXP_TARGETS = [7, 14, 21, 30, 66];
+/* Фигурка эксперимента: прозрачный контур, который заливается по прогрессу, как цели в Praeposita.
+   Координаты 120×120: body заливается и обводится, decor только линии, top/bottom задают 100 % и 0 % заливки. */
+const EXP_FIGS = [
+  { id:'column', n:'Колонна', top:18, bottom:106, body:'M18 18H102V30H88V94H98V106H22V94H32V30H18Z', decor:'M46 34V90M60 34V90M74 34V90M28 24H92' },
+  { id:'lungs', n:'Легкие', top:32, bottom:110, body:'M52 34C40 30 22 44 16 70C10 96 14 110 30 110C42 110 52 104 54 92V40C54 36 53 34 52 34ZM68 34C80 30 98 44 104 70C110 96 106 110 90 110C78 110 68 104 66 92V40C66 36 67 34 68 34Z', decor:'M60 8V44M60 44Q54 48 48 58M60 44Q66 48 72 58M36 62Q30 74 32 88M84 62Q90 74 88 88' },
+  { id:'hookah', n:'Кальян', top:8, bottom:112, body:'M44 8H76L68 20H64V66C82 70 92 82 92 94C92 106 80 112 60 112C40 112 28 106 28 94C28 82 38 70 56 66V20H52Z', decor:'M40 26H80M64 46C90 40 108 58 104 92M100 92H108' },
+  { id:'heart', n:'Сердце', top:16, bottom:106, body:'M60 106C30 86 12 70 12 46C12 28 26 16 40 16C50 16 56 22 60 30C64 22 70 16 80 16C94 16 108 28 108 46C108 70 90 86 60 106Z', decor:'' },
+  { id:'mountain', n:'Гора', top:24, bottom:108, body:'M8 108L44 42L56 58L74 24L112 108Z', decor:'M74 24V8L86 12L74 16M65 44L70 48L75 42L80 47L84 43' },
+  { id:'shield', n:'Щит', top:10, bottom:110, body:'M60 10L102 24V56C102 82 84 100 60 110C36 100 18 82 18 56V24Z', decor:'M42 84L60 40L78 84' },
+  { id:'sprout', n:'Росток', top:40, bottom:112, body:'M36 82H84L78 112H42ZM58 80C40 78 30 62 32 46C48 46 58 60 58 80ZM62 72C62 54 74 40 92 40C92 58 80 72 62 72Z', decor:'M60 82V64' },
+  { id:'book', n:'Книга', top:18, bottom:106, body:'M60 28C46 20 28 18 12 22V100C28 96 46 98 60 106C74 98 92 96 108 100V22C92 18 74 20 60 28Z', decor:'M60 28V106M22 34C34 32 44 34 52 38M22 48C34 46 44 48 52 52M68 38C76 34 86 32 98 34M68 52C76 48 86 46 98 48' },
+  { id:'cup', n:'Чашка', top:40, bottom:106, body:'M24 40H88V78C88 96 76 106 56 106C36 106 24 96 24 78Z', decor:'M88 50C104 50 106 74 88 76M44 30C40 24 48 20 44 12M60 30C56 24 64 20 60 12M76 30C72 24 80 20 76 12M14 112H98' },
+  { id:'glass', n:'Бокал', top:12, bottom:66, body:'M34 12H86C88 40 80 62 60 66C40 62 32 40 34 12Z', decor:'M60 66V106M42 108H78' },
+  { id:'phone', n:'Телефон', top:8, bottom:112, body:'M42 8H78Q90 8 90 20V100Q90 112 78 112H42Q30 112 30 100V20Q30 8 42 8Z', decor:'M54 16H66M56 104H64' },
+  { id:'drop', n:'Капля', top:8, bottom:110, body:'M60 8C60 8 26 50 26 76C26 96 42 110 60 110C78 110 94 96 94 76C94 50 60 8 60 8Z', decor:'M44 80C44 90 50 96 58 98' }
+];
+const EXP_FIGMAP = Object.fromEntries(EXP_FIGS.map(f => [f.id, f]));
+/* Фигурка по умолчанию: по названию, иначе колонна для отказа и росток для привычки. Выбор пользователя в e.fig. */
+const EXP_FIG_GUESS = [
+  [/кальян|кур(ю|ить|ени|ение|ева)|сигар|никот|вейп|табак|smok|hookah/i, 'lungs'],
+  [/кофе|чай|энергетик|coffee/i, 'cup'],
+  [/алког|вин[оа]|пив|спиртн|бухл|alcohol/i, 'glass'],
+  [/соцсет|телефон|новост|инстаграм|тикток|ютуб|youtube|экран|игр|скролл/i, 'phone'],
+  [/сахар|сладк|десерт|sugar/i, 'heart'],
+  [/книг|чтени|читать|страниц/i, 'book'],
+  [/душ|вод[аыу]|плава/i, 'drop'],
+  [/спорт|бег|отжим|зарядк|пешком|шаг|трениров|подъем/i, 'mountain'],
+  [/жалоб|гнев|спор|руга|крик/i, 'shield']
+];
+function expFig(e){
+  if (e && e.fig && EXP_FIGMAP[e.fig]) return EXP_FIGMAP[e.fig];
+  const t = String((e && e.title) || '');
+  const hit = EXP_FIG_GUESS.find(g => g[0].test(t));
+  return EXP_FIGMAP[hit ? hit[1] : (e && e.type === 'do' ? 'sprout' : 'column')];
+}
+/* Рубежи для бессрочного эксперимента: фигурка заливается до следующего, потом до следующего. После года каждый год. */
+const EXP_MILES = [1, 3, 7, 14, 21, 30, 45, 60, 90, 120, 150, 180, 240, 300, 365];
+function expDaysNow(e){
+  if (e.type === 'avoid') return e.status === 'active' ? Math.max(0, (Date.now() - expAnchor(e)) / 86400000) : expOkDays(e);
+  return expStreak(e);
+}
+function expMile(e){
+  const d = expDaysNow(e);
+  let prev = 0, next = 0, passed = 0;
+  for (const m of EXP_MILES){ if (d < m){ next = m; break; } prev = m; passed++; }
+  if (!next){ const y = Math.floor(d / 365); prev = y * 365; next = prev + 365; passed = EXP_MILES.length + y - 1; }
+  return { d, prev, next, passed, frac: Math.min(1, Math.max(0, (d - prev) / (next - prev))) };
+}
+function expLevel(e){ return e.target ? expProgress(e) : expMile(e).frac; }
+function mileName(n){ return n % 365 === 0 && n >= 365 ? (n / 365) + ' ' + plural(n / 365, 'год', 'года', 'лет') : n + ' ' + plural(n, 'день', 'дня', 'дней'); }
+function expSubText(e){
+  if (e.target){ const done = Math.min(e.target, e.type === 'avoid' ? Math.max(expOkDays(e), Math.floor(expDaysNow(e))) : expOkDays(e)); return done + ' из ' + e.target + ' ' + plural(e.target, 'дня', 'дней', 'дней') + ', ' + Math.round(expProgress(e) * 100) + '%'; }
+  const m = expMile(e), rem = m.next - m.d;
+  if (e.status !== 'active') return 'рубежей пройдено: ' + m.passed;
+  const n = rem >= 1 ? Math.ceil(rem) : Math.max(1, Math.ceil(rem * 24));
+  const left = rem >= 1 ? n + ' ' + plural(n, 'день', 'дня', 'дней') : n + ' ч';
+  return (m.passed ? 'следующий рубеж: ' : 'первый рубеж: ') + mileName(m.next) + ', через ' + left;
+}
+let figSeq = 0;
+function figY(f, level){ return f.bottom - (f.bottom - f.top) * Math.min(1, Math.max(0, level)); }
+function figSvg(f, level, opts){
+  opts = opts || {}; const k = 'fg' + (++figSeq);
+  const lv = Math.min(1, Math.max(0, level || 0)), y = figY(f, lv);
+  const amp = opts.still ? 0 : 2.6 * Math.sin(Math.PI * lv);
+  let wave = 'M-120 0'; for (let x = -120; x < 240; x += 20) wave += 'Q' + (x + 10) + ' ' + (((x / 20) % 2) ? amp : -amp).toFixed(2) + ' ' + (x + 20) + ' 0';
+  return '<svg class="fig' + (opts.still ? ' still' : '') + '" viewBox="0 0 120 120" role="img" aria-label="' + esc(f.n) + ', заполнено ' + Math.round(lv * 100) + '%"' + (opts.exp ? ' data-exp="' + esc(opts.exp) + '"' : '') + ' data-fig="' + f.id + '">'
+    + '<defs><clipPath id="' + k + 'c"><path d="' + f.body + '"/></clipPath><linearGradient id="' + k + 'g" x1="0" y1="0" x2="0" y2="1"><stop class="fs1" offset="0"/><stop class="fs2" offset=".5"/><stop class="fs3" offset="1"/></linearGradient></defs>'
+    + '<g clip-path="url(#' + k + 'c)">' + (lv > 0 ? '<g class="fig-lvl" style="transform:translateY(' + y.toFixed(2) + 'px)"><g class="fig-wave"><path d="' + wave + 'V140H-120Z" fill="url(#' + k + 'g)"/><path class="fig-crest" d="' + wave + '"/></g></g>' : '') + '</g>'
+    + '<path class="fig-body" d="' + f.body + '"/>' + (f.decor ? '<path class="fig-decor" d="' + f.decor + '"/>' : '')
+    + '</svg>';
+}
+function figPicker(cur){
+  return '<div class="figs">' + EXP_FIGS.map(f => '<button class="figc" data-act="expfig" data-id="' + f.id + '" aria-pressed="' + (f.id === cur) + '">' + figSvg(f, 0.5, { still:true }) + '<span>' + esc(f.n) + '</span></button>').join('') + '</div>';
+}
+function mileTrack(e){
+  const m = expMile(e); const extra = m.next > 365 ? [m.next] : [];
+  return '<div class="miles" aria-label="Рубежи">' + EXP_MILES.concat(extra).map(n => '<span class="' + (m.d >= n ? 'on' : n === m.next ? 'next' : '') + '">' + (n >= 365 && n % 365 === 0 ? (n / 365) + ' г' : n) + '</span>').join('') + '</div>';
+}
 function saveExps(){ lsSet(LS_EXPS, state.exps); }
 function lastFailFromDays(e){ const ks = Object.keys(e.days || {}).filter(k => e.days[k] === 'fail').sort(); if (!ks.length) return null; const d = parseDate(ks[ks.length - 1]); return d ? d.getTime() + 12 * 3600000 : null; }
 function expById(id){ return state.exps.find(e => e.id === id); }
@@ -1929,7 +2007,6 @@ function heatStrip(e, weeks){
 }
 function expCard(e, compact){
   const mark = expTodayMark(e), active = e.status === 'active';
-  const prog = Math.round(expProgress(e) * 100);
   let actions = '';
   if (active){
     if (e.type === 'avoid') actions = '<button class="btn ' + (mark === 'ok' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':ok">Держусь</button><button class="btn ' + (mark === 'fail' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':fail">Сорвался</button>';
@@ -1938,8 +2015,8 @@ function expCard(e, compact){
   return '<div class="exp">'
     + '<div class="exp-head"><button class="exp-title" data-act="expopen" data-id="' + e.id + '">' + esc(e.title) + '<br><span class="exp-type ' + e.type + '">' + (e.type === 'avoid' ? 'отказ' : 'делать') + (e.target ? ', цель ' + e.target + ' ' + plural(e.target, 'день', 'дня', 'дней') : '') + '</span></button>'
     + (compact ? '' : '<button class="iconbtn" data-act="expopen" data-id="' + e.id + '" aria-label="Подробнее">›</button>') + '</div>'
-    + '<div class="exp-timer" data-exp="' + e.id + '">' + esc(expTimerText(e)) + '</div>'
-    + (e.target ? '<span class="exp-bar"><i style="width:' + prog + '%"></i></span>' : '<div style="height:10px"></div>')
+    + '<div class="exp-body"><button class="exp-fig" data-act="expopen" data-id="' + e.id + '" aria-label="Подробнее">' + figSvg(expFig(e), expLevel(e), { exp: e.id }) + '</button>'
+    + '<div class="exp-info"><div class="exp-timer" data-exp="' + e.id + '">' + esc(expTimerText(e)) + '</div><div class="exp-sub" data-expsub="' + e.id + '">' + esc(expSubText(e)) + '</div></div></div>'
     + '<div class="exp-actions">' + actions + '</div>'
     + '</div>';
 }
@@ -1959,6 +2036,7 @@ function expNewBody(s){
     + '<div class="field-col"><label for="exp-title">Название</label><input id="exp-title" value="' + esc(s.title || '') + '" placeholder="Например, без сладкого" maxlength="60"></div>'
     + '<div class="field-col"><label>Тип</label><div class="tiny-seg"><button data-act="exptype" data-id="avoid" aria-pressed="' + (s.type !== 'do') + '">Отказ</button><button data-act="exptype" data-id="do" aria-pressed="' + (s.type === 'do') + '">Делать каждый день</button></div></div>'
     + '<div class="field-col"><label>Цель, дней</label><div class="chips wrap">' + EXP_TARGETS.map(t => '<button class="chip" data-act="exptarget" data-id="' + t + '" aria-pressed="' + (s.target === t) + '">' + t + '</button>').join('') + '<button class="chip" data-act="exptarget" data-id="0" aria-pressed="' + (!s.target) + '">Без срока</button></div></div>'
+    + '<div class="field-col"><label>Фигурка</label>' + figPicker(expFig({ fig: s.fig, title: s.title, type: s.type }).id) + '</div>'
     + '<div class="field-col"><label for="exp-why">Зачем мне это</label><textarea id="exp-why" rows="2" placeholder="Одна фраза, к которой вернусь в момент слабости">' + esc(s.why || '') + '</textarea></div>';
 }
 function expDetailBody(s){
@@ -1967,12 +2045,13 @@ function expDetailBody(s){
   const since = new Date(e.startAt || e.createdAt);
   let h = '<p class="kicker">' + (e.type === 'avoid' ? 'Отказ' : 'Делать каждый день') + (e.status !== 'active' ? ', ' + (e.status === 'done' ? 'завершен' : 'остановлен') : '') + '</p><h1 class="s-title">' + esc(e.title) + '</h1>'
     + '<p class="s-en">с ' + esc(fmtDay(dayKey(since)).toLowerCase()) + (e.target ? ', цель ' + e.target + ' ' + plural(e.target, 'день', 'дня', 'дней') : '') + '</p>'
-    + '<p class="exp-timer" data-exp="' + e.id + '" style="font-size:clamp(28px,8vw,38px)">' + esc(expTimerText(e)) + '</p>'
-    + (e.target ? '<span class="exp-bar"><i style="width:' + Math.round(expProgress(e) * 100) + '%"></i></span>' : '')
+    + '<div class="exp-hero">' + figSvg(expFig(e), expLevel(e), { exp: e.id }) + '<div><p class="exp-timer" data-exp="' + e.id + '" style="font-size:clamp(26px,7.4vw,36px)">' + esc(expTimerText(e)) + '</p><p class="exp-sub" data-expsub="' + e.id + '">' + esc(expSubText(e)) + '</p></div></div>'
+    + (e.target ? '<span class="exp-bar"><i style="width:' + Math.round(expProgress(e) * 100) + '%"></i></span>' : mileTrack(e))
     + (e.why ? '<p class="principle" style="margin:14px 0 6px">' + esc(e.why) + '</p>' : '')
     + '<div class="stat4"><div><b>' + ok + '</b><span>' + plural(ok, 'день', 'дня', 'дней') + ' в зачет</span></div><div><b>' + fail + '</b><span>' + plural(fail, 'срыв', 'срыва', 'срывов') + '</span></div><div><b>' + best + '</b><span>лучшая серия</span></div><div><b>' + rate + '%</b><span>успех</span></div></div>'
     + '<p class="s-h">Последние 10 недель</p>' + heatStrip(e, 10)
-    + '<div class="heat-legend"><span><i class="ok" style="background:var(--v-justice)"></i>в зачет</span><span><i style="background:var(--accent)"></i>срыв</span><span><i style="background:var(--rule)"></i>без отметки</span></div>';
+    + '<div class="heat-legend"><span><i class="ok" style="background:var(--v-justice)"></i>в зачет</span><span><i style="background:var(--accent)"></i>срыв</span><span><i style="background:var(--rule)"></i>без отметки</span></div>'
+    + '<p class="s-h">Фигурка</p>' + (s.figs ? figPicker(expFig(e).id) + '<div class="exp-actions" style="margin-top:10px"><button class="btn ghost" data-act="expfigsoff">Оставить как есть</button></div>' : '<div class="exp-actions"><button class="btn ghost" data-act="expfigs" data-id="' + e.id + '">' + esc(expFig(e).n) + ', сменить</button></div>');
   if (e.status === 'active'){
     const mark = expTodayMark(e);
     h += '<p class="s-h">Сегодня</p><div class="exp-actions">'
@@ -1991,6 +2070,8 @@ function startExpTicker(){
     const els = document.querySelectorAll('.exp-timer[data-exp]');
     if (!els.length) return;
     els.forEach(el => { const e = expById(el.dataset.exp); if (e) el.textContent = expTimerText(e); });
+    document.querySelectorAll('[data-expsub]').forEach(el => { const e = expById(el.dataset.expsub); if (e) el.textContent = expSubText(e); });
+    document.querySelectorAll('svg.fig[data-exp]').forEach(svg => { const e = expById(svg.dataset.exp), g = svg.querySelector('.fig-lvl'); if (e && g) g.style.transform = 'translateY(' + figY(expFig(e), expLevel(e)).toFixed(2) + 'px)'; });
   }, 15000);
 }
 
@@ -2980,7 +3061,7 @@ function widgetSummary(){
   return {
     generatedAt: Date.now(), xp: x.total, level: x.level, levelName: x.name, next: x.next, frac: x.frac,
     streak: visitStreak(), bestStreak: Math.max(bestVisitStreak(), Number((state.visits || {}).best || 0)), practiceStreak: streak(),
-    exps: state.exps.filter(e => e.status === 'active').map(e => ({ title: e.title, type: e.type, target: e.target || 0, anchor: expAnchor(e), okDays: expOkDays(e), streak: expStreak(e), today: expTodayMark(e) })),
+    exps: state.exps.filter(e => e.status === 'active').map(e => ({ title: e.title, type: e.type, target: e.target || 0, anchor: expAnchor(e), okDays: expOkDays(e), streak: expStreak(e), today: expTodayMark(e), fig: expFig(e).id })),
     todayWaste: sumObj(state.time.log[today()]), wasteDay: today(), running: !!state.time.running,
     principles: state.principles.filter(p => p && p.trim()),
     words: state.dict.slice(-40).map(w => ({ term: w.term, tr: w.tr || '', def: (w.def || '').slice(0, 120), ctx: (w.ctx || '').slice(0, 160) })),
@@ -3022,7 +3103,7 @@ async function importFile(file){
   }
   if (Array.isArray(data.exps)){
     const have = new Set(state.exps.map(e => e.id));
-    data.exps.forEach(e => { if (e && e.id && !have.has(e.id)) state.exps.push(e); else if (e && e.id){ const m = state.exps.find(x => x.id === e.id); if (m && e.days) m.days = Object.assign({}, e.days, m.days); } });
+    data.exps.forEach(e => { if (e && e.id && !have.has(e.id)) state.exps.push(e); else if (e && e.id){ const m = state.exps.find(x => x.id === e.id); if (m && e.days) m.days = Object.assign({}, e.days, m.days); if (m && e.fig && !m.fig) m.fig = e.fig; } });
     saveExps();
   }
   if (data.home && typeof data.home === 'object'){ state.home = { order: Array.isArray(data.home.order) ? data.home.order.filter(x => typeof x === 'string') : [], off: Array.isArray(data.home.off) ? data.home.off.filter(x => typeof x === 'string') : [] }; lsSet(LS_HOME, state.home); }
@@ -3425,10 +3506,18 @@ async function onAct(b){
     if (!title){ toast('Нужно название'); return; }
     const why = (((document.getElementById('exp-why') || {}).value) || sh.why || '').trim();
     const now = Date.now();
-    state.exps.unshift({ id:'x' + now.toString(36) + Math.random().toString(36).slice(2, 5), title: title.slice(0, 60), type: sh.type === 'do' ? 'do' : 'avoid', target: sh.target || 0, why, createdAt: now, startAt: now, lastFail: null, status:'active', days:{} });
+    state.exps.unshift({ id:'x' + now.toString(36) + Math.random().toString(36).slice(2, 5), title: title.slice(0, 60), type: sh.type === 'do' ? 'do' : 'avoid', target: sh.target || 0, why, fig: expFig({ fig: sh.fig, title, type: sh.type }).id, createdAt: now, startAt: now, lastFail: null, status:'active', days:{} });
     saveExps(); closeAll(); state.tab = 'practice'; state.sub.practice = 'exp'; lsSet(LS_SUB, state.sub); renderMain(); window.scrollTo(0, 0); toast('Эксперимент начат. Срыв это не конец, а данные'); return;
   }
   if (act === 'expopen') return pushSheet({ mode:'exp', theme:'t-page', id });
+  if (act === 'expfigs'){ state.sheet.figs = true; return renderSheet(true); }
+  if (act === 'expfigsoff'){ state.sheet.figs = false; return renderSheet(true); }
+  if (act === 'expfig'){
+    if (!EXP_FIGMAP[id] || !state.sheet) return;
+    if (state.sheet.mode === 'expnew'){ state.sheet.fig = id; return renderSheet(true); }
+    const e = expById(state.sheet.id); if (!e) return;
+    e.fig = id; state.sheet.figs = false; saveExps(); renderMain(); return renderSheet(true);
+  }
   if (act === 'expmark'){
     const i = id.lastIndexOf(':'), eid = id.slice(0, i), v = id.slice(i + 1); const e = expById(eid); if (!e) return;
     e.days = e.days || {}; const k = today();

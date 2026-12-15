@@ -17,8 +17,11 @@
     Promise.all(jobs).then(done, done);
     };
     /* связь бывает «есть, но не отвечает», и тогда service worker отдал эту страницу из кэша: удаляем, только если сеть ответила.
-       С reset в адресе service worker запрос не трогает, он идет прямо в сеть. */
-    fetch('theme.js?reset=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (r.ok) wipe(); else done(); }, done);
+       С reset в адресе service worker запрос не трогает, он идет прямо в сеть.
+       Ждем ответа столько же, сколько service worker (3,5 с): иначе зависший запрос через минуту перезагрузит страницу посреди работы. */
+    var left = false, leave = function(){ if (!left){ left = true; done(); } };
+    setTimeout(leave, 3500);
+    fetch('theme.js?reset=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (left) return; if (r.ok){ left = true; wipe(); } else leave(); }, leave);
     return;
   }
 

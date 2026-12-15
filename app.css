@@ -206,12 +206,13 @@ textarea{width:100%;font:inherit;color:inherit;resize:none;overflow:hidden;line-
 /* tab bar */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bar);-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);box-shadow:0 -.5px 0 var(--hairline);padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 .tabbar-inner{max-width:620px;margin:0 auto;display:flex;justify-content:space-between}
-.tab{flex:1 1 0;padding:7px 2px 5px;font-size:clamp(9.5px,2.8vw,11px);line-height:1.25;color:var(--stone);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;overflow:hidden}
+.tab{flex:1 1 0;position:relative;height:49px;padding:6px 2px 0;font-size:clamp(9.5px,2.6vw,10px);line-height:1.2;color:var(--stone);display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;overflow:hidden}
 .tab span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.tab svg{width:25px;height:25px}
+.tab svg{width:24px;height:24px;flex:none}
 .tab[aria-current="page"]{color:var(--ink)}
 .tab[aria-current="page"] .tab-dot{background:var(--accent)}
-.tab-dot{width:4px;height:4px;border-radius:50%;background:transparent}
+/* полоса вкладок 49pt, как у системной: точка активной вкладки лежит поверх нижнего края, а не добавляет строку */
+.tab-dot{position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:transparent}
 
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) calc(env(safe-area-inset-bottom,0px) + var(--kb,0px)) env(safe-area-inset-left,0px)}
@@ -378,6 +379,7 @@ textarea{width:100%;font:inherit;color:inherit;resize:none;overflow:hidden;line-
 .reader.bars-off .rbottom{transform:translateY(100%);opacity:0;pointer-events:none}
 .rbtn{color:var(--r-fg);font-size:15px;padding:8px 8px;border-radius:10px;white-space:nowrap;flex:none}
 .rbtn svg{width:22px;height:22px;display:block}
+.rback{display:inline-flex;align-items:center;gap:3px}.rback svg{width:12px;height:20px;flex:none}
 .rtitle{flex:1;min-width:0;text-align:center;font-size:14px;color:var(--r-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rinfo{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--r-muted)}
 .rinfo span:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -713,14 +715,14 @@ button,a.btn,a.wlink{transition:opacity .2s ease,transform .2s ease}
 .sheet.push{box-shadow:-14px 0 40px rgba(0,0,0,.10)}
 .sheet.push.enter{animation:sheet-in .4s cubic-bezier(.32,.72,0,1)}
 .sheet.push.leave{animation:sheet-out .32s cubic-bezier(.32,.72,0,1) forwards}
-.sheet.modal{top:calc(env(safe-area-inset-top,0px) + 10px);padding-top:0;border-radius:14px 14px 0 0}
+.sheet.modal{top:calc(env(safe-area-inset-top,0px) + 10px);padding-top:0;border-radius:14px 14px 0 0;box-shadow:0 0 0 .5px var(--hairline)} /* край карточки виден и в темной теме, где фон карточки и затемнение под ней черные */
 .sheet-dim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.34)}
 .sheet-dim.enter{animation:dim-in .44s ease}
 .sheet-dim.leave{animation:dim-out .34s ease forwards}
 .sheet.modal.enter{animation:sheet-up .44s cubic-bezier(.32,.72,0,1)}
 .sheet.modal.leave{animation:sheet-down .34s cubic-bezier(.32,.72,0,1) forwards}
 .sheet.modal .sheet-top{touch-action:none;padding-top:8px}
-.sheet.modal .sheet-top::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--rule)}
+.sheet.modal .sheet-top::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:color-mix(in srgb,var(--ink) 22%,transparent)} /* от цвета текста, а не тихой линии --rule: заметен в любой теме и на карточках ритуалов */
 .sheet.dragging{transition:none}
 .sheet.settle{transition:transform .3s cubic-bezier(.32,.72,0,1)}
 @keyframes sheet-in{from{transform:translateX(100%)}to{transform:none}}
@@ -731,7 +733,9 @@ button,a.btn,a.wlink{transition:opacity .2s ease,transform .2s ease}
 @keyframes dim-out{to{opacity:0}}
 .sheet-top{border-bottom:.5px solid transparent;transition:border-color .2s ease}
 .sheet.scrolled .sheet-top{border-bottom-color:var(--hairline)}
-.sheet-ttl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:46%;font-family:var(--display);font-size:20px;line-height:1.1;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s ease;pointer-events:none}
+/* --hairline на :root уже подставил корневой --ink: у карточек утра и вечера свой цвет текста, пересчитываем */
+.sheet.t-morning,.sheet.t-evening{--hairline:color-mix(in srgb,var(--ink) 20%,transparent)}
+.sheet-ttl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(46%,calc(100% - 2*var(--cw,0px)));font-family:var(--display);font-size:20px;line-height:1.1;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s ease;pointer-events:none}
 .sheet.modal .sheet-ttl{top:calc(50% + 4px)}
 .sheet.scrolled .sheet-ttl{opacity:1}
 /* шаги ритуала сменяются со сдвигом, как страницы */
@@ -742,7 +746,19 @@ button,a.btn,a.wlink{transition:opacity .2s ease,transform .2s ease}
 /* читалка открывается и закрывается как экран в стеке */
 .reader.enter{animation:sheet-in .4s cubic-bezier(.32,.72,0,1)}
 .reader.leave{animation:sheet-out .32s cubic-bezier(.32,.72,0,1) forwards}
-.reader{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+/* вырез в альбомной ориентации: дети читалки позиционированы абсолютно и не видят паддинг .reader, поэтому отступ ставим им самим */
+.rtop{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.rbottom{padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+.rpane,.rscroll{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.rpanel{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
 /* клавиатура: поле и кнопки остаются над ней */
 .kb-open .sheet{padding-bottom:var(--kb,0px)}
 .kb-open .tabbar{visibility:hidden}
+/* над листом с подвалом тост поднимается выше подвала, а не ложится на его верхнюю линию */
+#sheet:has(.sheet-foot) ~ #toast .toast{bottom:calc(88px + env(safe-area-inset-bottom,0px) + var(--kb,0px))}
+/* как в стеке навигации iOS: экран под въезжающей деталью уходит влево и чуть темнеет, при возврате едет обратно */
+#main,.tabbar{transition:transform .4s cubic-bezier(.32,.72,0,1)}
+.pushed #main,.pushed .tabbar{transform:translateX(-30%)}
+html::after{content:"";position:fixed;inset:0;z-index:30;background:#000;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s cubic-bezier(.32,.72,0,1),visibility 0s .4s}
+html.pushed::after{opacity:.1;visibility:visible;transition:opacity .4s cubic-bezier(.32,.72,0,1)}
+.push-instant #main,.push-instant .tabbar,html.push-instant::after{transition:none}

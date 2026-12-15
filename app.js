@@ -492,7 +492,7 @@ function sanitizeState(){
     return b;
   });
   state.dict = arr(state.dict).filter(w => obj(w) && typeof w.term === 'string' && w.term.trim()).map(w => { if (!w.id) w.id = 'w' + Math.random().toString(36).slice(2, 9); if (typeof w.addedAt !== 'number') w.addedAt = Date.now(); return w; });
-  state.exps = arr(state.exps).filter(e => obj(e) && e.id && typeof e.title === 'string').map(e => { if (!obj(e.days)) e.days = {}; if (!['active','done','stopped'].includes(e.status)) e.status = 'active'; if (e.type !== 'do') e.type = 'avoid'; if (typeof e.createdAt !== 'number') e.createdAt = Date.now(); if (typeof e.startAt !== 'number') e.startAt = e.createdAt; if (e.fig !== undefined && !(typeof e.fig === 'string' && /^[a-z]+$/.test(e.fig))) delete e.fig; if (e.money !== undefined && !obj(e.money)) delete e.money; return e; });
+  state.exps = arr(state.exps).filter(e => obj(e) && e.id && typeof e.title === 'string').map(e => { if (!obj(e.days)) e.days = {}; /* чужие или правленые руками копии: день без нулей (2026-12-5), строка вместо числа в lastFail или target роняли вкладку «Уровень» и давали NaN в таймере */ Object.keys(e.days).forEach(k => { if (!parseDate(k) || (e.days[k] !== 'ok' && e.days[k] !== 'fail')) delete e.days[k]; }); e.target = Number(e.target) > 0 ? Math.round(Number(e.target)) : 0; ['lastFail', 'endedAt'].forEach(k => { if (e[k] != null && !Number.isFinite(e[k])) delete e[k]; }); if (!['active','done','stopped'].includes(e.status)) e.status = 'active'; if (e.type !== 'do') e.type = 'avoid'; if (typeof e.createdAt !== 'number') e.createdAt = Date.now(); if (typeof e.startAt !== 'number') e.startAt = e.createdAt; if (e.fig !== undefined && !(typeof e.fig === 'string' && /^[a-z]+$/.test(e.fig))) delete e.fig; if (e.money !== undefined && !obj(e.money)) delete e.money; return e; });
   state.principles = arr(state.principles).map(str).filter(Boolean);
   if (!state.principles.length) state.principles = DEFAULT_PRINCIPLES.slice();
   const T = state.time = obj(state.time) ? state.time : Object.assign({}, TIME_DEFAULT);
@@ -1951,15 +1951,11 @@ function expLevel(e){ return e.target ? expProgress(e) : expMile(e).frac; }
 /* Экономия: цена одного раза, сколько раз в день или в неделю. Считается за дни без срыва (у отказа) или сделанные дни (у привычки). */
 const EXP_CURS = ['₽', '$', '€'];
 function expMoney(e){ const m = e.money; if (!m || typeof m !== 'object') return null; const price = Number(m.price) || 0, n = Number(m.n) > 0 ? Number(m.n) : 1; if (price <= 0) return null; /* пустое «сколько раз» = 1, как в подсказке поля */ const perDay = m.per === 'week' ? n / 7 : n; return { price, n, per: m.per === 'week' ? 'week' : 'day', cur: EXP_CURS.includes(m.cur) ? m.cur : '₽', daily: price * perDay }; }
-function expMoneyDays(e){
-  if (e.type !== 'avoid') return expOkDays(e);
-  const end = e.status === 'active' ? Date.now() : (e.endedAt || Date.now());
-  return Math.max(0, (end - (e.startAt || e.createdAt)) / 86400000 - expFailDays(e));
-}
 function fmtMoney(v, cur){ return fmtNum(v) + ' ' + cur; }
 function expSavedText(e){
   const m = expMoney(e); if (!m) return 'Укажи цену одного раза, и здесь будет сумма и график';
-  return 'Сэкономлено ' + fmtMoney(m.daily * expMoneyDays(e), m.cur);
+  /* сумма берется из того же расчета, что и график, чтобы текст и график не расходились */
+  return 'Сэкономлено ' + fmtMoney(moneySeries(e).now, m.cur);
 }
 function expSavedSub(e){ const m = expMoney(e); return m ? 'это ' + fmtMoney(m.daily * 30, m.cur) + ' в месяц и ' + fmtMoney(m.daily * 365, m.cur) + ' в год' : ''; }
 function expMoneyBlock(e){
@@ -2011,12 +2007,13 @@ function moneySeries(e){
   const start = e.startAt || e.createdAt, end = e.status === 'active' ? Date.now() : (e.endedAt || Date.now());
   const D = Math.max(0, (end - start) / 86400000);
   const fails = e.type === 'avoid' ? Object.keys(e.days || {}).filter(k => e.days[k] === 'fail').map(k => { const d = parseDate(k); return d ? (d.getTime() + 12 * 3600000 - start) / 86400000 : 0; }).sort((a, b) => a - b) : null;
-  const done = e.type === 'avoid' ? null : Object.keys(expDays(e)).filter(k => expDays(e)[k] === 'ok').map(k => { const d = parseDate(k); return d ? (d.getTime() + 12 * 3600000 - start) / 86400000 : 0; });
+  const done = e.type === 'avoid' ? null : Object.keys(expDays(e)).filter(k => expDays(e)[k] === 'ok').map(k => { const d = parseDate(k); return d ? (d.getTime() - start) / 86400000 : 0; }); /* сделанный день привычки засчитывается с начала дня: отметка сегодня утром уже видна в сумме */
   /* день срыва не копит: вычитаем его пересечение с [0, t], линия в этот день идет ровно, без провала */
   const val = t => m.daily * (fails ? Math.max(0, t - fails.reduce((a, f) => a + Math.max(0, Math.min(t, f + 0.5) - Math.max(0, f - 0.5)), 0)) : done.filter(x => x <= t).length);
   const pts = []; const steps = Math.min(120, Math.max(8, Math.ceil(D * 4)));
   for (let i = 0; i <= steps; i++){ const t = D * i / steps; pts.push([t, val(t)]); }
-  const mile = expMile(e), N = e.target ? e.target : D + (mile.next - mile.d);
+  /* у остановленного или завершенного ось кончается днем окончания, иначе «сегодня» стоит на дате остановки */
+  const mile = expMile(e), N = e.status !== 'active' ? D : e.target ? e.target : D + (mile.next - mile.d);
   const proj = e.status === 'active' && N > D ? [[D, val(D)], [N, val(D) + m.daily * (N - D)]] : null;
   return { m, start, D, N, pts, proj, now: val(D), mile };
 }
@@ -2152,7 +2149,9 @@ function expDays(e){
 function expOkDays(e){ return Object.values(expDays(e)).filter(v => v === 'ok').length; }
 function expFailDays(e){ return Object.values(e.days || {}).filter(v => v === 'fail').length; }
 function expStreak(e){
-  const d = new Date(), days = expDays(e); let n = 0;
+  /* у завершенного считаем серию на день завершения, а не на сегодня, иначе через день после «Завершить» она обнуляется */
+  const d = new Date(e.status === 'active' ? Date.now() : (e.endedAt || Date.now())), days = expDays(e); let n = 0;
+  if (days[dayKey(d)] === 'fail') return 0; /* «Пропустил» сегодня обрывает серию сразу, а не завтра */
   if (days[dayKey(d)] !== 'ok') d.setDate(d.getDate() - 1);
   while (days[dayKey(d)] === 'ok'){ n++; d.setDate(d.getDate() - 1); }
   return n;
@@ -2177,7 +2176,8 @@ function expTimerText(e){
 }
 function expProgress(e){
   if (!e.target) return 0;
-  const done = e.type === 'avoid' ? Math.max(expOkDays(e), Math.floor((Date.now() - expAnchor(e)) / 86400000)) : expOkDays(e);
+  /* время от последнего срыва идет только у активного отказа; у остановленного или завершенного процент иначе рос бы дальше сам */
+  const done = e.type === 'avoid' && e.status === 'active' ? Math.max(expOkDays(e), Math.floor((Date.now() - expAnchor(e)) / 86400000)) : expOkDays(e);
   return Math.min(1, done / e.target);
 }
 function expTodayMark(e){ return (e.days || {})[today()] || null; }
@@ -2256,10 +2256,12 @@ function expDetailBody(s){
   }
   return h;
 }
-let expTick = null;
+let expTick = null, expTickDay = '';
 function startExpTicker(){
   if (expTick) return;
   expTick = setInterval(() => {
+    /* полночь при открытом приложении: засчитать визит нового дня и перерисовать кнопки «за сегодня», иначе они продолжают менять вчерашний день */
+    const tk = today(); if (expTickDay && tk !== expTickDay){ expTickDay = tk; recordVisit(); renderMain(); if (state.sheet && state.sheet.mode === 'exp') renderSheet(true); return; } expTickDay = tk;
     const els = document.querySelectorAll('.exp-timer[data-exp]');
     if (!els.length) return;
     els.forEach(el => { const e = expById(el.dataset.exp); if (e) el.textContent = expTimerText(e); });
@@ -2304,8 +2306,7 @@ function recordVisit(){
     const before = v.days.length ? visitStreak(v.days.concat(dayKey(new Date(Date.now() - 86400000)))) : 0;
     const prevLen = Number(v.last || 0);
     v.days.push(k); v.days.sort();
-    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 400); const ck = dayKey(cutoff);
-    v.days = v.days.filter(d => d >= ck);
+    /* дни визитов не обрезаем: по ним считаются XP и значки, а приложение обещает, что ничего не теряется. Это около 13 байт в день */
     const now = visitStreak(v.days);
     if (prevLen > 1 && now === 1) v.burned = prevLen; else v.burned = 0;
     v.last = now; v.best = Math.max(Number(v.best || 0), now, bestVisitStreak());
@@ -3427,7 +3428,7 @@ async function importFile(file){
   }
   if (Array.isArray(data.exps)){
     const have = new Set(state.exps.map(e => e.id));
-    data.exps.forEach(e => { if (e && e.id && !have.has(e.id)) state.exps.push(e); else if (e && e.id){ const m = state.exps.find(x => x.id === e.id); if (m && e.days) m.days = Object.assign({}, e.days, m.days); if (m && e.fig && !m.fig) m.fig = e.fig; if (m && e.money && !m.money) m.money = e.money; } });
+    data.exps.forEach(e => { if (e && e.id && !have.has(e.id)) state.exps.push(e); else if (e && e.id){ const m = state.exps.find(x => x.id === e.id); if (m && e.days){ m.days = Object.assign({}, e.days, m.days); /* срыв с другого устройства должен сбросить таймер: берем самый поздний точный срыв, а если в днях есть срыв позже него, то полдень того дня */ if (m.type === 'avoid'){ const exact = Math.max(Number(m.lastFail) || 0, Number(e.lastFail) || 0), noon = lastFailFromDays(m) || 0; m.lastFail = (exact && dayKey(new Date(exact)) >= dayKey(new Date(noon)) ? exact : noon) || null; } } if (m && e.fig && !m.fig) m.fig = e.fig; if (m && e.money && !m.money) m.money = e.money; } });
     saveExps();
   }
   if (data.home && typeof data.home === 'object'){ state.home = { order: Array.isArray(data.home.order) ? data.home.order.filter(x => typeof x === 'string') : [], off: Array.isArray(data.home.off) ? data.home.off.filter(x => typeof x === 'string') : [] }; lsSet(LS_HOME, state.home); }
@@ -3454,6 +3455,7 @@ async function importFile(file){
     state.time = Object.assign({}, TIME_DEFAULT, state.time, t, { sinks: (Array.isArray(t.sinks) && t.sinks.length) ? t.sinks : state.time.sinks, log, birth: t.birth || state.time.birth });
     saveTime();
   }
+  if (sanitizeState()) saveExps(); /* импорт проходит ту же проверку, что и запуск: битые эксперименты из файла не должны ронять экран */
   const merged = Array.from(map.values()).sort((a, b) => b.createdAt - a.createdAt);
   if (store.mode === 'db'){ for (const e of merged) if (!state.entries.some(x => x.id === e.id)) await store.add(e); }
   else { state.entries = merged; lsSet(LS_ENTRIES, state.entries); }
@@ -3906,8 +3908,10 @@ async function onAct(b){
     const i = id.lastIndexOf(':'), eid = id.slice(0, i), v = id.slice(i + 1); const e = expById(eid); if (!e) return;
     e.days = e.days || {}; const k = today();
     if (e.days[k] === v) delete e.days[k]; else e.days[k] = v;
-    if (e.type === 'avoid'){ if (e.days[k] === 'fail') e.lastFail = Date.now(); else if (v === 'fail') e.lastFail = lastFailFromDays(e); }
-    if (e.target && e.status === 'active' && expProgress(e) >= 1){ e.status = 'done'; e.endedAt = Date.now(); toast('Цель достигнута, +50 XP'); }
+    /* снятый по ошибке срыв возвращает прежнее точное время срыва (prevFail), а не полдень того дня */
+    if (e.type === 'avoid'){ if (e.days[k] === 'fail'){ e.prevFail = e.lastFail || null; e.lastFail = Date.now(); } else if (v === 'fail'){ e.lastFail = 'prevFail' in e ? e.prevFail : lastFailFromDays(e); delete e.prevFail; } }
+    /* срыв не завершает цель: у отказа прогресс считается и по времени, и по засчитанным дням, поэтому без этой проверки нажатие «Был срыв» на последнем дне давало «Цель достигнута» */
+    if (e.target && e.status === 'active' && e.days[k] !== 'fail' && expProgress(e) >= 1){ e.status = 'done'; e.endedAt = Date.now(); toast('Цель достигнута, +50 XP'); }
     saveExps(); renderMain(); if (state.sheet && state.sheet.mode === 'exp') renderSheet(true); return;
   }
   if (act === 'expfinish'){ const e = expById(id); if (e){ e.status = 'done'; e.endedAt = Date.now(); saveExps(); toast('Завершен, +50 XP'); } renderMain(); return renderSheet(true); }
@@ -3917,7 +3921,7 @@ async function onAct(b){
   if (act === 'dictquizlet'){ const ok = await copyText(dictTsv()); toast(ok ? 'Скопировано. В Quizlet: Создать модуль → Импорт → вставить' : 'Не получилось скопировать'); return; }
   if (act === 'dictcsv'){
     const q = v => '"' + String(v || '').replace(/"/g, '""') + '"';
-    const rows = [['term','translation','definition','context','book','added']].concat(state.dict.map(w => [w.term, w.tr, w.def, w.ctx, w.bookTitle, new Date(w.addedAt).toISOString().slice(0, 10)]));
+    const rows = [['term','translation','definition','context','book','added']].concat(state.dict.map(w => [w.term, w.tr, w.def, w.ctx, w.bookTitle, dayKey(new Date(w.addedAt))]));
     downloadFile('portik-dictionary-' + today() + '.csv', '\ufeff' + rows.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
     return;
   }

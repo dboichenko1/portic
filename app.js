@@ -3385,7 +3385,7 @@ function widgetSummary(){
   return {
     generatedAt: Date.now(), xp: x.total, level: x.level, levelName: x.name, next: x.next, frac: x.frac,
     streak: visitStreak(), bestStreak: Math.max(bestVisitStreak(), Number((state.visits || {}).best || 0)), practiceStreak: streak(),
-    exps: state.exps.filter(e => e.status === 'active').map(e => ({ title: e.title, type: e.type, target: e.target || 0, anchor: expAnchor(e), okDays: expOkDays(e), streak: expStreak(e), today: expTodayMark(e), fig: expFig(e).id })),
+    exps: state.exps.filter(e => e.status === 'active').map(e => ({ title: e.title, type: e.type, target: e.target || 0, anchor: expAnchor(e), okDays: expOkDays(e), okAt: Date.now(), streak: expStreak(e), today: expTodayMark(e), fig: expFig(e).id })),
     todayWaste: sumObj(state.time.log[today()]), wasteDay: today(), running: !!state.time.running,
     principles: state.principles.filter(p => p && p.trim()),
     words: state.dict.slice(-40).map(w => ({ term: w.term, tr: w.tr || '', def: (w.def || '').slice(0, 120), ctx: (w.ctx || '').slice(0, 160) })),

@@ -613,7 +613,10 @@ const store = {
   },
   async remove(id){
     if (this.mode === 'db'){
-      try { await this.col.doc(id).delete(); return; } catch(e){ toast('Не удалось удалить запись. Попробуй еще раз.'); return; }
+      try { await this.col.doc(id).delete(); } catch(e){ toast('Не удалось удалить запись. Попробуй еще раз.'); return; }
+      // запись могла не уйти в облако и лежать в LS_ENTRIES: убираем и оттуда, иначе снимок снова ее покажет, а connect() отправит в облако
+      const pend = lsGet(LS_ENTRIES, []); if (pend.some(x => x.id === id)){ lsSet(LS_ENTRIES, pend.filter(x => x.id !== id)); state.entries = state.entries.filter(x => x.id !== id); renderMain(); }
+      return;
     }
     state.entries = state.entries.filter(x => x.id !== id);
     lsSet(LS_ENTRIES, state.entries);

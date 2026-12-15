@@ -17,7 +17,7 @@
 // Экран блокировки: те же параметры работают в виджетах Scriptable на экране блокировки.
 //   прямоугольный: текст в 2-3 строки; круглый: кольцо прогресса (life, memento, level, exp, today);
 //   строка над часами: одна фраза.
-const SITE_RAW = 'https://ник.github.io/portik/'; // впиши адрес своего Портика
+const SITE_RAW = 'https://ник.github.io/portic/'; // впиши адрес своего Портика
 /* берем только адрес сайта: без ?параметров, #якоря и имени файла вроде w.html или index.html */
 const SITE = SITE_RAW.trim().replace(/[?#].*$/, '').replace(/\/[^\/]*\.[a-z0-9]+$/i, '').replace(/\/+$/, '') + '/';
 const VERSION = 'виджет v11';
@@ -141,7 +141,7 @@ function lifeNums(){
   const now = new Date(); const ageDays = (now - b) / 86400000, ageYears = ageDays / 365.25;
   let y = now.getFullYear() - b.getFullYear(), m = now.getMonth() - b.getMonth(); if (now.getDate() < b.getDate()) m--; if (m < 0){ y--; m += 12; }
   const total = L * 52, lived = Math.min(total, Math.floor(ageYears * 52));
-  return { y, m, L, ageDays, total, lived, rem: total - lived, frac: lived / total };
+  return { y, m, L, ageDays: Math.floor(ageDays), total, lived, rem: total - lived, frac: lived / total };
 }
 function initials(t){ return String(t || '').replace(/[«»"“”.,:]/g, '').trim().slice(0, 1).toUpperCase() || '·'; }
 function accModel(kind, D, B){

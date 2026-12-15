@@ -18,8 +18,9 @@ const Q = new URLSearchParams(location.search);
 const t = Q.get('t') || 'quote';
 const app = document.getElementById('app');
 function setName(n){ document.title = n; const m = document.getElementById('apptitle'); if (m) m.setAttribute('content', n); }
-function parseDate(k){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || ''); if (!m) return null; const d = new Date(+m[1], +m[2] - 1, +m[3]); return isNaN(d) ? null : d; }
+function parseDate(k){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || ''); if (!m) return null; const d = new Date(+m[1], +m[2] - 1, +m[3]); /* 1990-02-31 не переносим в март, будущую дату не берем: иначе экран показывал отрицательные дни */ return isNaN(d) || d.getMonth() !== +m[2] - 1 || d > new Date() ? null : d; }
 const foot = '<p class="foot">Портик, экран с главной страницы. <a href="./">Открыть приложение</a></p>';
+function render(){
 if (t === 'quote'){
   const q = D.quotes[dailyPick(D.quotes.length, dayIdx(), 7)];
   setName('Цитата');
@@ -39,7 +40,7 @@ if (t === 'quote'){
     const age = y + ' ' + plural(y, 'год', 'года', 'лет') + (m ? ' и ' + m + ' ' + plural(m, 'месяц', 'месяца', 'месяцев') : '');
     if (t === 'memento'){
       setName('Memento mori');
-      app.innerHTML = '<p class="k">Memento mori</p><p class="big">' + fmtNum(ageDays) + '</p><p class="sub">' + plural(Math.floor(ageDays), 'день прожит', 'дня прожито', 'дней прожито') + ', ' + age + '</p>'
+      app.innerHTML = '<p class="k">Memento mori</p><p class="big">' + fmtNum(Math.floor(ageDays)) + '</p><p class="sub">' + plural(Math.floor(ageDays), 'день прожит', 'дня прожито', 'дней прожито') + ', ' + age + '</p>'
         + '<div class="stats"><div><b>' + fmtNum(rem) + '</b><span>' + plural(rem, 'неделя', 'недели', 'недель') + ' впереди до ' + L + '</span></div><div><b>' + fmtDec(R) + '</b><span>лет впереди</span></div><div><b>' + Math.round(lived / total * 100) + '%</b><span>пройдено</span></div></div>'
         + '<p class="q" style="font-size:clamp(22px,6vw,28px)">Не живи так, будто впереди тысячи лет. Пока живешь, пока можешь, становись хорошим.</p><cite>Марк Аврелий, Размышления 4.17</cite>' + foot;
     } else {
@@ -57,4 +58,11 @@ if (t === 'quote'){
     }
   }
 } else app.innerHTML = '<p class="err">Неизвестный экран.</p>';
+}
+let shown = dayIdx(); render();
+/* иконку айфон поднимает из памяти без перезагрузки: после полуночи пересчитываем, иначе висит вчерашняя цитата */
+const again = () => { if (document.visibilityState === 'visible' && dayIdx() !== shown){ shown = dayIdx(); render(); } };
+document.addEventListener('visibilitychange', again); window.addEventListener('pageshow', again);
+/* у иконки мини-экрана свое хранилище без service worker приложения: регистрируем, чтобы экран открывался без сети */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

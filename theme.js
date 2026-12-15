@@ -8,12 +8,17 @@
     var done = function(){ location.replace(location.pathname + location.hash); };
     /* без сети сбрасывать нечем заменить: кэш это единственная копия приложения, оставляем ее */
     if (navigator.onLine === false){ done(); return; }
+    var wipe = function(){
     /* только свое: на github.io у всех проектов один origin, чужие service worker и кэши трогать нельзя */
     var base = ''; try { base = new URL('./', location.href).href; } catch (e) {}
     var jobs = [];
     try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.filter(function(r){ return !base || r.scope === base; }).map(function(r){ return r.unregister(); })); })); } catch (e) {}
     try { if (window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k.indexOf('portik-') === 0; }).map(function(k){ return caches.delete(k); })); })); } catch (e) {}
     Promise.all(jobs).then(done, done);
+    };
+    /* связь бывает «есть, но не отвечает», и тогда service worker отдал эту страницу из кэша: удаляем, только если сеть ответила.
+       С reset в адресе service worker запрос не трогает, он идет прямо в сеть. */
+    fetch('theme.js?reset=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (r.ok) wipe(); else done(); }, done);
     return;
   }
 

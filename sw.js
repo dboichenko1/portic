@@ -1,9 +1,9 @@
 /* Портик: офлайн-кэш. При смене шрифтов, иконок или pdf.js подними версию. */
-const CACHE = 'portik-v29';
+const CACHE = 'portik-v30';
 const ASSETS = ['./', './index.html', './app.css', './app.js', './theme.js', './manifest.webmanifest', './w.html', './w.js', './w.json',
   './fonts/forum.woff2', './fonts/literata.woff2', './fonts/literata-italic.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
-  './vendor/pdf.min.mjs', './vendor/pdf.worker.min.mjs'];
+  './vendor/pdf.min.mjs', './vendor/pdf.worker.shim.mjs', './vendor/pdf.worker.min.mjs'];
 /* сколько ждем сеть, прежде чем открыть приложение из кэша: связь бывает «есть, но не отвечает» (метро, лифт) */
 const NET_WAIT = 3500;
 let slowUntil = 0;

@@ -969,14 +969,18 @@ const IDB = {
     return new Promise((res, rej) => {
       const r = indexedDB.open('portik-reader', 1);
       r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('books')) d.createObjectStore('books', { keyPath:'id' }); };
-      r.onsuccess = () => { this.db = r.result; res(this.db); };
+      /* соединение может закрыться само (WebKit теряет его, пока PWA в фоне): тогда забываем его, чтобы следующий вызов открыл новое */
+      r.onsuccess = () => { const d = r.result; d.onclose = d.onversionchange = () => { if (this.db === d) this.db = null; try { d.close(); } catch(e){} }; this.db = d; res(d); };
       r.onerror = () => rej(r.error);
     });
   },
-  async run(mode, fn){
+  async run(mode, fn, retry = true){
     const d = await this.open();
+    /* transaction() бросает на закрытом соединении, а onclose приходит не всегда: открываем заново и пробуем еще раз */
+    let t;
+    try { t = d.transaction('books', mode); } catch(e){ if (this.db === d) this.db = null; if (retry) return this.run(mode, fn, false); throw e; }
     return new Promise((res, rej) => {
-      const t = d.transaction('books', mode); let out;
+      let out;
       const req = fn(t.objectStore('books'));
       if (req) req.onsuccess = () => { out = req.result; };
       t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
@@ -1023,18 +1027,26 @@ async function unzip(buf){
 }
 function decodeText(buf){
   let b = buf;
+  /* UTF-16 с BOM («Юникод» в Блокноте Windows) */
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b.subarray(2));
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b.subarray(2));
   if (b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) b = b.subarray(3);
   try { return new TextDecoder('utf-8', { fatal:true }).decode(b); } catch(e){}
+  /* один битый байт не повод читать весь UTF-8 файл как windows-1251: в настоящем cp1251 почти каждый не-ASCII символ дает замену U+FFFD */
+  { const s = new TextDecoder('utf-8').decode(b), bad = (s.match(/\uFFFD/g) || []).length, wide = (s.match(/[^\x00-\x7F]/g) || []).length; if (bad * 100 <= wide) return s; }
   try { return new TextDecoder('windows-1251').decode(b); } catch(e){ return new TextDecoder().decode(b); }
 }
 function decodeXml(buf){
+  /* в UTF-16 encoding= в заголовке не найти из-за нулевых байтов, поэтому сначала BOM */
+  if ((buf[0] === 0xFF && buf[1] === 0xFE) || (buf[0] === 0xFE && buf[1] === 0xFF)) return decodeText(buf);
   const head = new TextDecoder('latin1').decode(buf.subarray(0, 200));
   const m = /encoding=["']([\w-]+)["']/i.exec(head);
   if (m && !/utf-?8/i.test(m[1])){ try { return new TextDecoder(m[1].toLowerCase()).decode(buf); } catch(e){} }
   return decodeText(buf);
 }
 function resolvePath(base, href){
-  const clean = decodeURIComponent((href || '').split('#')[0]);
+  /* голый % в имени файла (100% stoic.xhtml) ломает decodeURIComponent: тогда берем имя как есть */
+  const raw = (href || '').split('#')[0]; let clean; try { clean = decodeURIComponent(raw); } catch(e){ clean = raw; }
   const parts = (clean.startsWith('/') ? clean.slice(1) : base + clean).split('/');
   const out = [];
   parts.forEach(p => { if (p === '..') out.pop(); else if (p && p !== '.') out.push(p); });
@@ -1072,7 +1084,7 @@ function cleanHtml(node){
   return out;
 }
 const plainLen = html => html.replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim().length;
-function firstHeading(html){ const m = /<h[234]>([\s\S]*?)<\/h[234]>/.exec(html); return m ? m[1].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; }
+function firstHeading(html){ const m = /<h[234]>([\s\S]*?)<\/h[234]>/.exec(html); return m ? m[1].replace(/<br>/g, ' ').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; }
 function detectLang(chapters){
   const sample = chapters.slice(0, 4).map(c => c.html).join(' ').replace(/<[^>]+>/g, ' ').slice(0, 30000);
   const cyr = (sample.match(/[а-яё]/gi) || []).length, lat = (sample.match(/[a-z]/gi) || []).length;
@@ -1086,8 +1098,16 @@ function normLang(meta, chapters){
 }
 async function parseEpub(buf, fname){
   const z = await unzip(buf);
-  if (z.names.some(n => /META-INF\/encryption\.xml$/i.test(n))) throw new Error('drm');
   const textOf = async n => { const d = await z.read(n); return d ? decodeText(d) : null; };
+  /* encryption.xml бывает и без DRM: издатели так прячут только встроенные шрифты (обфускация IDPF и Adobe), текст при этом читается. DRM считаем все остальное */
+  const encName = z.names.find(n => /META-INF\/encryption\.xml$/i.test(n));
+  if (encName){
+    const enc = new DOMParser().parseFromString(await textOf(encName) || '', 'application/xml');
+    const refs = [...enc.getElementsByTagNameNS('*', 'CipherReference')].map(r => r.getAttribute('URI') || '');
+    const algs = [...enc.getElementsByTagNameNS('*', 'EncryptionMethod')].map(m => m.getAttribute('Algorithm') || '');
+    const fontsOnly = refs.length && refs.every(u => /\.(otf|ttf|woff2?)$/i.test(u)) && algs.every(a => a === 'http://www.idpf.org/2008/embedding' || a === 'http://ns.adobe.com/pdf/enc#RC');
+    if (!fontsOnly) throw new Error('drm');
+  }
   const xml = s => new DOMParser().parseFromString(s, 'application/xml');
   const cont = await textOf('META-INF/container.xml');
   let opfPath = '';
@@ -1123,7 +1143,8 @@ async function parseEpub(buf, fname){
     const src = await textOf(path);
     if (!src) continue;
     let doc = new DOMParser().parseFromString(src, 'application/xhtml+xml');
-    if (doc.getElementsByTagName('parsererror').length) doc = new DOMParser().parseFromString(src, 'text/html');
+    /* HTML-парсер считает <title/> открытым тегом, и тогда весь текст главы уходит в заголовок: раскрываем такие теги перед разбором */
+    if (doc.getElementsByTagName('parsererror').length) doc = new DOMParser().parseFromString(src.replace(/<(title|script|style|textarea)(\s[^>]*)?\/>/gi, '<$1$2></$1>'), 'text/html');
     const body = doc.body || doc.getElementsByTagName('body')[0];
     if (!body) continue;
     const html = cleanHtml(body);
@@ -1133,6 +1154,8 @@ async function parseEpub(buf, fname){
   if (!chapters.length) throw new Error('empty');
   return { title: meta('title') || fname.replace(/\.[^.]+$/, ''), author: meta('creator'), lang: normLang(meta('language'), chapters), format:'EPUB', chapters };
 }
+/* в заголовке FB2 обычно несколько <p> («Глава 1», «Начало пути»): textContent склеил бы их без пробела */
+const fb2Title = t => [...t.childNodes].map(c => c.textContent).join(' ').replace(/\s+/g, ' ').trim();
 function fb2Html(node){
   let out = '';
   for (const c of node.childNodes){
@@ -1142,7 +1165,7 @@ function fb2Html(node){
     switch (n){
       case 'p': out += '<p>' + fb2Html(c) + '</p>'; break;
       case 'v': out += '<p class="v">' + fb2Html(c) + '</p>'; break;
-      case 'title': out += '<h3>' + esc(c.textContent.replace(/\s+/g, ' ').trim()) + '</h3>'; break;
+      case 'title': out += '<h3>' + esc(fb2Title(c)) + '</h3>'; break;
       case 'subtitle': out += '<h4>' + fb2Html(c) + '</h4>'; break;
       case 'emphasis': out += '<em>' + fb2Html(c) + '</em>'; break;
       case 'strong': out += '<strong>' + fb2Html(c) + '</strong>'; break;
@@ -1153,6 +1176,8 @@ function fb2Html(node){
       case 'a': out += (c.getAttribute('type') === 'note' ? '<sup>' + esc(c.textContent.trim()) + '</sup>' : fb2Html(c)); break;
       case 'sup': case 'sub': out += '<' + n + '>' + fb2Html(c) + '</' + n + '>'; break;
       case 'image': case 'binary': break;
+      case 'tr': out += '<div>' + fb2Html(c) + '</div>'; break;
+      case 'td': case 'th': out += fb2Html(c) + ' '; break;
       default: out += fb2Html(c);
     }
   }
@@ -1169,7 +1194,7 @@ function parseFb2(text, fname){
   const lang = q(ti, 'lang') ? q(ti, 'lang').textContent.trim() : '';
   const chapters = [];
   const kids = (el, name) => [...el.children].filter(c => c.localName === name);
-  const titleOf = el => { const t = kids(el, 'title')[0]; return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  const titleOf = el => { const t = kids(el, 'title')[0]; return t ? fb2Title(t) : ''; };
   function collect(sec, prefix){
     const subs = kids(sec, 'section');
     const t = titleOf(sec);
@@ -1177,7 +1202,11 @@ function parseFb2(text, fname){
     let head = '';
     for (const c of sec.childNodes){ if (c.nodeType === 1 && c.localName === 'section') break; if (c.nodeType === 1) head += fb2Html({ childNodes:[c] }); }
     if (plainLen(head) > 40) chapters.push({ title: t || ('Глава ' + (chapters.length + 1)), html: head });
-    subs.forEach(s => collect(s, t && plainLen(head) <= 40 ? t : ''));
+    /* текст между вложенными секциями и после них схема FB2 не разрешает, но в живых файлах он есть: дописываем его к предыдущей главе, а не теряем */
+    const pre = t && plainLen(head) <= 40 ? t : ''; let seen = false, run = '';
+    const flushRun = () => { if (plainLen(run) && chapters.length) chapters[chapters.length - 1].html += run; run = ''; };
+    for (const c of sec.children){ if (c.localName === 'section'){ flushRun(); seen = true; collect(c, pre); } else if (seen) run += fb2Html({ childNodes:[c] }); }
+    flushRun();
   }
   for (const body of doc.getElementsByTagNameNS('*', 'body')){
     if (body.getAttribute('name') && body.getAttribute('name') !== 'main') continue;
@@ -1200,11 +1229,12 @@ function parseTxt(text, fname){
     ? text.split(/\n\s*\n+/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean)
     : lines.map(l => l.trim()).filter(Boolean);
   const isHead = p => p.length < 80 && (/^(глава|часть|книга|пролог|эпилог|chapter|part|book|prologue|epilogue)(\s|$|[.:\d])|^[IVXLCХІ]+\.?$/i.test(p) || /^[а-яё]+\s+книга\.?$/i.test(p) || /^письмо\s+[IVXLCХС]+(\s|$|\.)/i.test(p));
-  const chapters = []; let cur = null, n = 0;
+  /* n считает безымянные «Часть N», k продолжения текущей главы и обнуляется на каждом заголовке */
+  const chapters = []; let cur = null, n = 0, k = 0;
   const flush = () => { if (cur && cur.parts.length) chapters.push({ title: cur.title, html: cur.parts.join('') }); };
   for (const p of paras){
-    if (isHead(p)){ flush(); cur = { title: p, parts: ['<h3>' + esc(p) + '</h3>'] }; continue; }
-    if (!cur || cur.parts.length >= 300){ flush(); n++; cur = { title: (cur && cur.title && !/^Часть \d+$/.test(cur.title) ? cur.title.replace(/, продолжение.*$/, '') + ', продолжение ' + (++n) : 'Часть ' + n), parts: [] }; }
+    if (isHead(p)){ flush(); k = 0; cur = { title: p, parts: ['<h3>' + esc(p) + '</h3>'] }; continue; }
+    if (!cur || cur.parts.length >= 300){ flush(); const cont = cur && cur.title && !/^Часть \d+$/.test(cur.title); if (!cont) n++; cur = { title: (cont ? cur.title.replace(/, продолжение.*$/, '') + ', продолжение ' + (++k) : 'Часть ' + n), parts: [] }; }
     cur.parts.push('<p>' + esc(p) + '</p>');
   }
   flush();
@@ -1302,7 +1332,7 @@ function dictBody(s){
   } else h += '<p class="s-hint">Пока пусто.</p>';
   h += '<div id="dlist">' + list.map(w => {
     const open = s.open === w.id;
-    let it = '<div class="dword"><button class="dword-head" data-act="dword" data-id="' + w.id + '" aria-expanded="' + open + '"><span class="dword-t">' + esc(w.term) + '</span>' + (w.phon ? '<span class="dword-ph">' + esc(w.phon) + '</span>' : '') + (w.tr ? '<span class="dword-tr">' + esc(w.tr) + '</span>' : '') + (w.ctx && !open ? '<span class="dword-cx">' + esc(w.ctx) + '</span>' : '') + '</button>';
+    let it = '<div class="dword"><button class="dword-head" data-act="dword" data-id="' + esc(w.id) + '" aria-expanded="' + open + '"><span class="dword-t">' + esc(w.term) + '</span>' + (w.phon ? '<span class="dword-ph">' + esc(w.phon) + '</span>' : '') + (w.tr ? '<span class="dword-tr">' + esc(w.tr) + '</span>' : '') + (w.ctx && !open ? '<span class="dword-cx">' + esc(w.ctx) + '</span>' : '') + '</button>';
     if (open){
       it += '<div class="dword-body">'
         + '<label class="dfield" for="dw-term">Слово или фраза</label><input id="dw-term" class="dinput" value="' + esc(w.term) + '" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">'
@@ -1310,7 +1340,7 @@ function dictBody(s){
         + (w.def ? '<p class="dfield">Значение</p><p class="s-p" style="font-size:15px">' + esc(w.def) + '</p>' : '')
         + (w.ctx ? '<p class="dfield">Контекст</p><p class="dword-cx" style="margin:0">' + esc(w.ctx) + '</p>' : '')
         + (w.bookTitle ? '<p class="dfield">' + esc(w.bookTitle) + ', ' + esc(fmtDay(dayKey(new Date(w.addedAt))).toLowerCase()) + '</p>' : '')
-        + '<div class="drow"><button class="btn primary small" data-act="dwsave" data-id="' + w.id + '">Сохранить</button><button class="btn ghost small" data-act="dwdel" data-id="' + w.id + '">' + (s.confirmDel === w.id ? 'Точно удалить?' : 'Удалить') + '</button></div></div>';
+        + '<div class="drow"><button class="btn primary small" data-act="dwsave" data-id="' + esc(w.id) + '">Сохранить</button><button class="btn ghost small" data-act="dwdel" data-id="' + esc(w.id) + '">' + (s.confirmDel === w.id ? 'Точно удалить?' : 'Удалить') + '</button></div></div>';
     }
     return it + '</div>';
   }).join('') + '</div>';
@@ -1406,6 +1436,9 @@ function renderReader(frac){
   if (R.split){ panesEls.forEach(p => { p.classList.add(p.id === 'rscroll' ? (R.flip ? 'p-bottom' : 'p-top') : (R.flip ? 'p-top' : 'p-bottom')); }); }
   const sc = document.getElementById('rscroll');
   let lastY = 0, tmr = null;
+  /* место чтения в долях главы, а не в пикселях: при повороте экрана высота текста меняется, и по нему место восстанавливается (см. resize ниже) */
+  R.frac = frac || 0;
+  sc.addEventListener('scroll', () => { if (!R.resizing){ const mx = sc.scrollHeight - sc.clientHeight; R.frac = mx > 0 ? sc.scrollTop / mx : 0; } }, { passive:true });
   requestAnimationFrame(() => {
     sc.scrollTop = (frac || 0) * Math.max(0, sc.scrollHeight - sc.clientHeight);
     lastY = sc.scrollTop;
@@ -1519,7 +1552,8 @@ function onReaderTap(ev){
   }
   R.bars = !R.bars; applyReaderPrefs();
 }
-const lookupCache = {};
+/* без прототипа: иначе слово constructor находит в кэше функцию Object */
+const lookupCache = Object.create(null);
 async function lookupWord(term){
   const key = term.toLowerCase();
   if (lookupCache[key]) return lookupCache[key];
@@ -1530,7 +1564,7 @@ async function lookupWord(term){
   const p2 = timeout(fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(term.slice(0, 200)) + '&langpair=en|ru').then(r => r.ok ? r.json() : null).catch(() => null));
   const [d, m] = await Promise.all([p1, p2]);
   if (Array.isArray(d) && d[0]){
-    res.phon = d[0].phonetic || ((d[0].phonetics || []).map(x => x.text).find(Boolean)) || '';
+    res.phon = d[0].phonetic || ((d[0].phonetics || []).map(x => x && x.text).find(Boolean)) || '';
     for (const mm of d[0].meanings || []){ for (const df of (mm.definitions || []).slice(0, 2)){ res.defs.push({ pos: mm.partOfSpeech || '', d: df.definition }); } if (res.defs.length >= 3) break; }
     res.defs = res.defs.slice(0, 3);
   }
@@ -1561,8 +1595,12 @@ function openWord(word, ctx, range, src){
     const inp = document.getElementById('rp-tr');
     const typed = inp ? inp.value.trim() : '';
     if (!typed && info.tr) P.tr = info.tr; else P.tr = typed || P.tr;
+    /* панель перерисовывается целиком: если человек печатает перевод, возвращаем фокус и курсор, иначе клавиатура закроется посреди слова */
+    const focused = inp && document.activeElement === inp, s0 = focused ? inp.selectionStart : 0, s1 = focused ? inp.selectionEnd : 0;
+    if (focused && typed) P.tr = inp.value;
     renderRPanel();
-  });
+    if (focused){ const n = document.getElementById('rp-tr'); if (n){ n.focus({ preventScroll:true }); try { n.setSelectionRange(s0, s1); } catch(e){} } }
+  }).catch(() => { const P = state.reader && state.reader.panel; if (P && P.type === 'word' && P.term === term && P.loading){ P.loading = false; renderRPanel(); } });
 }
 function renderRPanel(){
   const R = state.reader; const box = document.getElementById('rpanel'); if (!R || !box) return;
@@ -1639,6 +1677,8 @@ document.addEventListener('selectionchange', () => {
   }, 250);
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveReaderPos(); });
+/* при повороте WebKit прижимает scrollTop к концу главы, если текст стал короче, и место теряется. Возвращаем долю, запомненную до поворота */
+window.addEventListener('resize', () => { const R = state.reader, sc = document.getElementById('rscroll'); if (!R || !sc) return; clearTimeout(R.resizing); R.resizing = setTimeout(() => { R.resizing = null; }, 500); sc.scrollTop = (R.frac || 0) * Math.max(0, sc.scrollHeight - sc.clientHeight); });
 
 async function onReaderAct(act, id){
   const R = state.reader;
@@ -1724,7 +1764,9 @@ async function pageTextItems(page){
 }
 function loadPdfJs(){
   polyfillStreams();
-  if (!pdfLibPromise) pdfLibPromise = import('./vendor/pdf.min.mjs').then(lib => { lib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.mjs', location.href).href; return lib; });
+  /* Promise.withResolvers есть в Safari только с 17.4, а pdf.js зовет его и здесь, и в воркере. В воркере его ставит vendor/pdf.worker.shim.mjs */
+  if (typeof Promise.withResolvers !== 'function') Promise.withResolvers = function(){ let resolve, reject; const promise = new this((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+  if (!pdfLibPromise) pdfLibPromise = import('./vendor/pdf.min.mjs').then(lib => { lib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.shim.mjs', location.href).href; return lib; });
   return pdfLibPromise;
 }
 function median(arr){ if (!arr.length) return 0; const a = arr.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; }
@@ -1778,7 +1820,11 @@ function pdfBuildParas(texts){
 }
 async function parsePdf(buf, fname, onProgress){
   const lib = await loadPdfJs();
-  const doc = await lib.getDocument({ data: buf, disableFontFace: true, isEvalSupported: false }).promise;
+  /* у документа в pdf.js 6 нет destroy(): воркер с разобранным файлом освобождает только loadingTask.destroy(), и при ошибке тоже */
+  const task = lib.getDocument({ data: buf, disableFontFace: true, isEvalSupported: false });
+  try { return await parsePdfDoc(await task.promise, fname, onProgress); } finally { task.destroy().catch(() => {}); }
+}
+async function parsePdfDoc(doc, fname, onProgress){
   const n = doc.numPages;
   let title = fname.replace(/\.pdf$/i, ''), author = '';
   try { const md = await doc.getMetadata(); const info = (md && md.info) || {}; if (info.Title && String(info.Title).trim()) title = String(info.Title).trim(); if (info.Author && String(info.Author).trim()) author = String(info.Author).trim(); } catch(e){}
@@ -1813,7 +1859,6 @@ async function parsePdf(buf, fname, onProgress){
     try { page.cleanup(); } catch(e){}
     if (onProgress && (i % 5 === 0 || i === n)) onProgress(i, n);
   }
-  try { doc.destroy(); } catch(e){}
   if (chars < 150 * Math.min(n, 3)) throw new Error('scan');
   /* колонтитулы: короткие строки у края страницы, которые повторяются без учета номеров страниц и пробелов */
   const key = t => t.toLowerCase().replace(/[\d\s.,:;|·•\-]+/g, '');
@@ -3418,7 +3463,8 @@ async function importFile(file){
   if (Array.isArray(data.principles) && data.principles.length){ state.principles = data.principles.map(String); state.principlesDirty = false; await store.savePrinciples(state.principles); }
   if (Array.isArray(data.dict)){
     const have = new Set(state.dict.map(w => w.id)), terms = new Set(state.dict.map(w => w.term.toLowerCase()));
-    data.dict.forEach(w => { if (w && w.id && w.term && !have.has(w.id) && !terms.has(w.term.toLowerCase())) state.dict.push(w); });
+    /* id попадает в атрибуты разметки словаря: из чужой копии берем только такие id, какие делает само приложение */
+    data.dict.forEach(w => { if (w && typeof w.id === 'string' && /^[\w-]+$/.test(w.id) && typeof w.term === 'string' && w.term && !have.has(w.id) && !terms.has(w.term.toLowerCase())) state.dict.push(w); });
     saveDict();
   }
   if (Array.isArray(data.books)){
@@ -3826,7 +3872,8 @@ async function onAct(b){
   if (act === 'bookdel'){
     if (state.confirmBook !== id){ state.confirmBook = id; return renderMain(); }
     state.confirmBook = null;
-    try { await IDB.del(id); } catch(e){}
+    /* если файл не удалился, метаданные оставляем: иначе запись в IndexedDB останется навсегда и до нее уже не добраться */
+    try { await IDB.del(id); } catch(e){ toast('Не получилось удалить книгу, попробуй еще раз'); return renderMain(); }
     state.books = state.books.filter(b => b.id !== id); state.books.forEach(b => { if (b.pair && b.pair.id === id) delete b.pair; }); saveBooks(); setTimeout(() => refreshBookQuotes(), 50); toast('Книга удалена'); return renderMain();
   }
   if (act === 'pairlink'){

@@ -412,7 +412,11 @@ const LS_ENTRIES = 'portik.v1.entries', LS_PROFILE = 'portik.v1.profile', LS_DRA
 const TIME_DEFAULT = { birth:'', lifeYears:80, wakeHours:16, sinks:[], log:{}, cut:0.5, running:null, sessions:[] };
 const SINK_SUGGEST = ['Соцсети','Ютуб','Сериалы','Новости','Игры','Бесцельный скролл','Споры в интернете'];
 function lsGet(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
-function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+// Переполненный localStorage бросает QuotaExceededError. Молча глотать нельзя: вызывающий код покажет «сохранено», а после перезапуска записи не будет.
+// Запоминаем время сбоя: toast() в ближайшую секунду заменит любой тост об успехе предупреждением, а setTimeout покажет его, даже если тоста не было.
+const LS_FULL_MSG = 'Не удалось сохранить: память браузера заполнена. Сохрани копию в Дневнике.';
+let lsFailAt = 0;
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ lsFailAt = Date.now(); setTimeout(() => toast(LS_FULL_MSG), 0); return false; } }
 
 const ICON = {
   sun:'<svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="17" cy="17" r="6.5"/><path d="M17 3v4M17 27v4M3 17h4M27 17h4M7.1 7.1l2.8 2.8M24.1 24.1l2.8 2.8M7.1 26.9l2.8-2.8M24.1 9.9l2.8-2.8" stroke-linecap="round"/></svg>',
@@ -479,9 +483,11 @@ function sanitizeState(){
   state.entries = arr(state.entries).filter(obj).map(e => {
     if (!e.id) e.id = 'e' + Math.random().toString(36).slice(2, 10);
     if (typeof e.createdAt !== 'number') e.createdAt = Number(e.createdAt) || Date.now();
-    if (typeof e.day !== 'string') e.day = dayKey(new Date(e.createdAt));
+    if (isNaN(new Date(e.createdAt).getTime())) e.createdAt = Date.now();
+    // day идет в fmtDay и служит ключом byDay: строка вроде '', '15.12.2026' или '__proto__' роняет Дневник вместе с кнопками копии
+    if (typeof e.day !== 'string' || !parseDate(e.day)) e.day = dayKey(new Date(e.createdAt));
     if (typeof e.title !== 'string') e.title = e.kind === 'morning' ? 'Утренняя подготовка' : e.kind === 'evening' ? 'Вечерний разбор' : 'Запись';
-    if (!Array.isArray(e.answers)) e.answers = [];
+    e.answers = arr(e.answers).filter(obj);
     return e;
   });
   state.books = arr(state.books).filter(b => obj(b) && b.id).map(b => {
@@ -491,7 +497,7 @@ function sanitizeState(){
     if (b.pair && !obj(b.pair)) delete b.pair;
     return b;
   });
-  state.dict = arr(state.dict).filter(w => obj(w) && typeof w.term === 'string' && w.term.trim()).map(w => { if (!w.id) w.id = 'w' + Math.random().toString(36).slice(2, 9); if (typeof w.addedAt !== 'number') w.addedAt = Date.now(); return w; });
+  state.dict = arr(state.dict).filter(w => obj(w) && typeof w.term === 'string' && w.term.trim()).map(w => { if (!w.id) w.id = 'w' + Math.random().toString(36).slice(2, 9); if (typeof w.addedAt !== 'number') w.addedAt = Date.now(); ['tr', 'def', 'ctx'].forEach(k => { if (w[k] != null && typeof w[k] !== 'string') w[k] = String(w[k]); }); return w; });
   state.exps = arr(state.exps).filter(e => obj(e) && e.id && typeof e.title === 'string').map(e => { if (!obj(e.days)) e.days = {}; if (!['active','done','stopped'].includes(e.status)) e.status = 'active'; if (e.type !== 'do') e.type = 'avoid'; if (typeof e.createdAt !== 'number') e.createdAt = Date.now(); if (typeof e.startAt !== 'number') e.startAt = e.createdAt; if (e.fig !== undefined && !(typeof e.fig === 'string' && /^[a-z]+$/.test(e.fig))) delete e.fig; if (e.money !== undefined && !obj(e.money)) delete e.money; return e; });
   state.principles = arr(state.principles).map(str).filter(Boolean);
   if (!state.principles.length) state.principles = DEFAULT_PRINCIPLES.slice();
@@ -511,10 +517,22 @@ function sanitizeState(){
   if (typeof state.rprefs.size !== 'number') state.rprefs.size = 19;
   if (typeof state.rprefs.lh !== 'number') state.rprefs.lh = 1.65;
   if (typeof state.theme !== 'string') state.theme = 'auto';
+  // черновики не попадают в копию, но битый portik.v1.drafts ронял утро и вечер и оставлял лист поверх вкладок
+  state.drafts = obj(state.drafts) ? Object.fromEntries(Object.entries(state.drafts).filter(([, d]) => obj(d) && typeof d.i === 'number' && obj(d.answers))) : {};
   state.voyage = obj(state.voyage) ? { at: str(state.voyage.at), visited: arr(state.voyage.visited).filter(x => typeof x === 'string') } : { at:'portik', visited:[] };
   return snap() !== before;
 }
 const DATA_FIXED = sanitizeState();
+// Две вкладки одного сайта (десктоп): каждая держит state в памяти и пишет его целиком, так что без этого последняя запись стирала чужие изменения.
+window.addEventListener('storage', e => {
+  if (store.mode === 'db' || !e.key) return;
+  const keys = { 'portik.v1.entries':'entries', 'portik.v1.dict':'dict', 'portik.v1.exps':'exps', 'portik.v1.books':'books', 'portik.v1.visits':'visits', 'portik.v1.drafts':'drafts' };
+  if (e.key === LS_TIME) state.time = loadTime();
+  else if (e.key === LS_PROFILE){ const p = lsGet(LS_PROFILE, null); if (p && Array.isArray(p.principles)) state.principles = p.principles; }
+  else if (keys[e.key]) state[keys[e.key]] = lsGet(e.key, state[keys[e.key]]);
+  else return;
+  sanitizeState(); renderMain(); if (state.sheet && state.sheet.mode === 'time') renderSheet(true);
+});
 
 const TABS = [
   {id:'today', label:'Сегодня', icon:'today'},
@@ -549,7 +567,8 @@ const store = {
     this.col = col; this.profileRef = profileRef; this.timeRef = db.doc(base + '/time'); this.mode = 'db';
     try {
       const ts = await this.timeRef.get();
-      if (ts.exists){
+      // .pending: прошлая запись в облако не удалась, локальная копия новее облачной, ее нельзя затирать
+      if (ts.exists && !lsGet(LS_TIME + '.pending', 0)){
         const d = JSON.parse(JSON.stringify(ts.data() || {}));
         if (!state.timeDirty){
           state.time = Object.assign({}, TIME_DEFAULT, d, { sinks: Array.isArray(d.sinks) ? d.sinks : [], log: d.log || {} });
@@ -557,7 +576,7 @@ const store = {
           if (state.sheet && state.sheet.mode === 'time') renderSheet(true);
         }
       } else if (lsGet(LS_TIME, null)) {
-        await this.timeRef.set(JSON.parse(JSON.stringify(state.time)));
+        await this.timeRef.set(JSON.parse(JSON.stringify(state.time))); localStorage.removeItem(LS_TIME + '.pending');
       }
     } catch(e){}
     try {
@@ -570,7 +589,9 @@ const store = {
       }
     } catch(e){}
     col.orderBy('createdAt','desc').limit(1000).onSnapshot(snap => {
-      state.entries = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      // в LS_ENTRIES в облачном режиме лежат только записи, которые не удалось отправить: показываем их вместе с облачными
+      const cloud = snap.docs.map(d => Object.assign({ id: d.id }, d.data())), ids = new Set(cloud.map(e => e.id));
+      state.entries = cloud.concat(lsGet(LS_ENTRIES, []).filter(e => !ids.has(e.id))).sort((a, b) => b.createdAt - a.createdAt);
       renderMain();
     }, () => {});
   },
@@ -578,7 +599,12 @@ const store = {
     if (this.mode === 'db'){
       const { id, ...rest } = entry;
       try { await this.col.doc(id).set(rest); return true; }
-      catch(e){ toast('Не удалось сохранить в облако. Запись осталась на этом устройстве.'); }
+      catch(e){
+        // в LS_ENTRIES кладем только эту запись, не весь облачный список: connect() отправит его заново и воскресит записи, удаленные на других устройствах
+        toast('Не удалось сохранить в облако. Запись осталась на этом устройстве.');
+        lsSet(LS_ENTRIES, lsGet(LS_ENTRIES, []).filter(x => x.id !== entry.id).concat([entry]));
+        state.entries = [entry].concat(state.entries.filter(x => x.id !== entry.id)); renderMain(); return true;
+      }
     }
     state.entries = [entry].concat(state.entries.filter(x => x.id !== entry.id));
     lsSet(LS_ENTRIES, state.entries);
@@ -615,8 +641,8 @@ async function flushTime(){
   if (store.mode !== 'db' || !store.timeRef) return;
   if (timeWriting){ timeAgain = true; return; }
   timeWriting = true;
-  try { await store.timeRef.set(JSON.parse(JSON.stringify(state.time))); }
-  catch(e){ toast('Не удалось сохранить в облако. Данные о времени остались на этом устройстве.'); }
+  try { await store.timeRef.set(JSON.parse(JSON.stringify(state.time))); localStorage.removeItem(LS_TIME + '.pending'); }
+  catch(e){ lsSet(LS_TIME + '.pending', 1); toast('Не удалось сохранить в облако. Данные о времени остались на этом устройстве.'); }
   timeWriting = false;
   if (timeAgain){ timeAgain = false; flushTime(); }
 }
@@ -659,7 +685,7 @@ function runningHtml(big){
 function quickStartHtml(){
   const T = state.time;
   if (!T.sinks.length) return '';
-  return '<div class="tq">' + T.sinks.slice(0, 5).map(sk => '<button class="chip" data-act="tstart" data-id="' + sk.id + '">▶ ' + esc(sk.name) + '</button>').join('') + '</div>';
+  return '<div class="tq">' + T.sinks.slice(0, 5).map(sk => '<button class="chip" data-act="tstart" data-id="' + esc(sk.id) + '">▶ ' + esc(sk.name) + '</button>').join('') + '</div>';
 }
 let liveTick = null;
 function startLiveTicker(){
@@ -773,13 +799,13 @@ function timeBody(s){
   T.sinks.forEach(sk => {
     const avg = logAvg(sk.id);
     const isRun = T.running && T.running.id === sk.id;
-    h += '<div class="sink"><div class="sink-head"><b>' + esc(sk.name) + '</b><button class="play" data-act="' + (isRun ? 'tstop' : 'tstart') + '" data-id="' + sk.id + '" aria-pressed="' + !!isRun + '">' + (isRun ? '■ Стоп' : '▶ Старт') + '</button><button class="sink-del" data-act="sinkdel" data-id="' + sk.id + '" aria-label="Удалить ' + esc(sk.name) + '">' + (s.confirmSink === sk.id ? 'Удалить?' : '×') + '</button></div>'
-      + '<div class="sink-line"><span class="sink-lab">Обычно в день</span><div class="stepper"><button data-act="sinkest" data-id="' + sk.id + ':-1" aria-label="Меньше">−</button><output>' + fmtMin(sk.perDay || 0) + '</output><button data-act="sinkest" data-id="' + sk.id + ':1" aria-label="Больше">+</button></div></div>'
-      + '<div class="sink-line"><span class="sink-lab">Сегодня</span><div class="stepper"><button data-act="sinklog" data-id="' + sk.id + ':-5" aria-label="Минус 5 минут">−5</button><output>' + fmtMin(todayLog[sk.id] || 0) + '</output><button data-act="sinklog" data-id="' + sk.id + ':5" aria-label="Плюс 5 минут">+5</button><button data-act="sinklog" data-id="' + sk.id + ':15" aria-label="Плюс 15 минут">+15</button></div></div>'
-      + (avg != null ? '<p class="sink-note">По отметкам за неделю: ' + fmtMin(avg) + ' в день. ' + (Math.round(avg / 5) * 5 !== (sk.perDay || 0) ? '<button data-act="sinkuse" data-id="' + sk.id + '">Взять как обычное</button>' : '') + '</p>' : '')
+    h += '<div class="sink"><div class="sink-head"><b>' + esc(sk.name) + '</b><button class="play" data-act="' + (isRun ? 'tstop' : 'tstart') + '" data-id="' + esc(sk.id) + '" aria-pressed="' + !!isRun + '">' + (isRun ? '■ Стоп' : '▶ Старт') + '</button><button class="sink-del" data-act="sinkdel" data-id="' + esc(sk.id) + '" aria-label="Удалить ' + esc(sk.name) + '">' + (s.confirmSink === sk.id ? 'Удалить?' : '×') + '</button></div>'
+      + '<div class="sink-line"><span class="sink-lab">Обычно в день</span><div class="stepper"><button data-act="sinkest" data-id="' + esc(sk.id) + ':-1" aria-label="Меньше">−</button><output>' + fmtMin(sk.perDay || 0) + '</output><button data-act="sinkest" data-id="' + esc(sk.id) + ':1" aria-label="Больше">+</button></div></div>'
+      + '<div class="sink-line"><span class="sink-lab">Сегодня</span><div class="stepper"><button data-act="sinklog" data-id="' + esc(sk.id) + ':-5" aria-label="Минус 5 минут">−5</button><output>' + fmtMin(todayLog[sk.id] || 0) + '</output><button data-act="sinklog" data-id="' + esc(sk.id) + ':5" aria-label="Плюс 5 минут">+5</button><button data-act="sinklog" data-id="' + esc(sk.id) + ':15" aria-label="Плюс 15 минут">+15</button></div></div>'
+      + (avg != null ? '<p class="sink-note">По отметкам за неделю: ' + fmtMin(avg) + ' в день. ' + (Math.round(avg / 5) * 5 !== (sk.perDay || 0) ? '<button data-act="sinkuse" data-id="' + esc(sk.id) + '">Взять как обычное</button>' : '') + '</p>' : '')
       + '</div>';
   });
-  if (sessToday.length) h += '<p class="s-h">Таймер сегодня</p><div>' + sessToday.map(x => { const sk = T.sinks.find(k => k.id === x.sink); return '<div class="sess"><span>' + esc(sk ? sk.name : 'Удаленный') + '</span><span class="st">' + fmtTime(x.start) + ' до ' + fmtTime(x.end) + ', ' + fmtMin((x.end - x.start) / 60000) + '</span><button class="sd" data-act="tsessdel" data-id="' + x.id + '" aria-label="Удалить отметку">×</button></div>'; }).join('') + '</div>';
+  if (sessToday.length) h += '<p class="s-h">Таймер сегодня</p><div>' + sessToday.map(x => { const sk = T.sinks.find(k => k.id === x.sink); return '<div class="sess"><span>' + esc(sk ? sk.name : 'Удаленный') + '</span><span class="st">' + fmtTime(x.start) + ' до ' + fmtTime(x.end) + ', ' + fmtMin((x.end - x.start) / 60000) + '</span><button class="sd" data-act="tsessdel" data-id="' + esc(x.id) + '" aria-label="Удалить отметку">×</button></div>'; }).join('') + '</div>';
   const sug = SINK_SUGGEST.filter(n => !T.sinks.some(x => x.name.toLowerCase() === n.toLowerCase()));
   h += '<div class="chips wrap" style="margin-top:14px">' + sug.map(n => '<button class="chip" data-act="sinksug" data-id="' + esc(n) + '">+ ' + esc(n) + '</button>').join('') + '</div>'
     + '<div class="sink-add"><label class="sr" for="sink-name">Свой пожиратель времени</label><input id="sink-name" placeholder="Свой вариант" maxlength="40" autocomplete="off" enterkeyhint="done"><button class="btn primary small" data-act="sinkadd">Добавить</button></div>';
@@ -936,7 +962,7 @@ function wheel(p){
   let s = '<svg viewBox="0 0 '+W+' '+W+'" class="wheel" role="group" aria-label="Колесо добродетели: нажми на грань или составляющую">';
   VIRT.forEach((v, vi) => {
     const a0 = -90 + vi * 90, a1 = a0 + 90;
-    s += '<path tabindex="0" role="button" aria-label="'+esc(v.name)+'" data-act="virtue" data-id="'+v.id+'" class="vc-'+v.id+'" d="'+arcPath(c, c, r0, rA, a0 + 0.7, a1 - 0.7)+'"/>';
+    s += '<path tabindex="0" role="button" aria-label="'+esc(v.name)+'" data-act="virtue" data-id="'+esc(v.id)+'" class="vc-'+v.id+'" d="'+arcPath(c, c, r0, rA, a0 + 0.7, a1 - 0.7)+'"/>';
     let am = (a0 + a1) / 2; if (am > 180) am -= 360;
     const [lx, ly] = polar(c, c, (r0 + rA) / 2, am);
     const rot = am < 0 ? am + 90 : am - 90;
@@ -945,7 +971,7 @@ function wheel(p){
     v.sub.forEach((sv, si) => {
       const b0 = a0 + si * step, b1 = b0 + step;
       const op = 0.13 + 0.55 * (maxSub ? p.sub[sv.id] / maxSub : 0);
-      s += '<path tabindex="0" role="button" aria-label="'+esc(sv.name)+'" data-act="subvirtue" data-id="'+sv.id+'" class="vc-'+v.id+'" fill-opacity="'+op.toFixed(2)+'" d="'+arcPath(c, c, r2, r3, b0 + 0.45, b1 - 0.45)+'"/>';
+      s += '<path tabindex="0" role="button" aria-label="'+esc(sv.name)+'" data-act="subvirtue" data-id="'+esc(sv.id)+'" class="vc-'+v.id+'" fill-opacity="'+op.toFixed(2)+'" d="'+arcPath(c, c, r2, r3, b0 + 0.45, b1 - 0.45)+'"/>';
       let bm = (b0 + b1) / 2; if (bm < 0) bm += 360;
       const [tx, ty] = polar(c, c, (r2 + r3) / 2, bm);
       const rr = (bm > 90 && bm < 270) ? bm + 180 : bm;
@@ -1266,11 +1292,11 @@ function renderRead(){
     + '<div class="lib-actions"><button class="btn primary" data-act="bookadd"' + (state.readBusy ? ' disabled' : '') + '>Загрузить книгу</button>' + (state.readBusy ? '<span class="lib-busy">Разбираю книгу' + (state.readBusyText ? ', ' + esc(state.readBusyText) : '') + '…</span>' : '') + '</div>';
   if (last){
     const p = bookProgress(last);
-    h += '<button class="continue" data-act="ropen" data-id="' + last.id + '"><span class="c-k">Продолжить</span><span class="c-t">' + esc(last.title) + '</span>' + (last.author ? '<span class="c-a">' + esc(last.author) + '</span>' : '') + '<span class="pbar"><i style="width:' + p + '%"></i></span><span class="c-p">' + p + '% прочитано</span></button>';
+    h += '<button class="continue" data-act="ropen" data-id="' + esc(last.id) + '"><span class="c-k">Продолжить</span><span class="c-t">' + esc(last.title) + '</span>' + (last.author ? '<span class="c-a">' + esc(last.author) + '</span>' : '') + '<span class="pbar"><i style="width:' + p + '%"></i></span><span class="c-p">' + p + '% прочитано</span></button>';
   }
   h += '<h2 class="sec-title">Библиотека</h2>';
   if (!books.length) h += '<p class="empty">Пока пусто. Загрузи книгу с телефона или из «Файлов».</p>';
-  else h += '<div style="margin-top:10px">' + books.map(b => '<div class="book"><button class="book-open" data-act="ropen" data-id="' + b.id + '"><span class="book-t">' + esc(b.title) + '</span><span class="book-m">' + (b.author ? '<span>' + esc(b.author) + '</span>' : '') + '<span class="tag">' + (b.lang === 'en' ? 'EN' : 'RU') + '</span><span>' + bookProgress(b) + '%</span></span></button><button class="book-del" data-act="bookdel" data-id="' + b.id + '" aria-label="Удалить книгу">' + (state.confirmBook === b.id ? 'Удалить?' : '×') + '</button></div>').join('') + '</div>';
+  else h += '<div style="margin-top:10px">' + books.map(b => '<div class="book"><button class="book-open" data-act="ropen" data-id="' + esc(b.id) + '"><span class="book-t">' + esc(b.title) + '</span><span class="book-m">' + (b.author ? '<span>' + esc(b.author) + '</span>' : '') + '<span class="tag">' + (b.lang === 'en' ? 'EN' : 'RU') + '</span><span>' + bookProgress(b) + '%</span></span></button><button class="book-del" data-act="bookdel" data-id="' + esc(b.id) + '" aria-label="Удалить книгу">' + (state.confirmBook === b.id ? 'Удалить?' : '×') + '</button></div>').join('') + '</div>';
   h += pairsSection(books);
   h += '<div class="spacer"></div><h2 class="sec-title">Словарь</h2><p class="sec-note">' + (state.dict.length ? state.dict.length + ' ' + plural(state.dict.length, 'слово', 'слова', 'слов') + ' из английских книг.' : 'Нажми на слово в английской книге или выдели фразу, и она появится здесь.') + '</p>'
     + '<button class="btn ghost" data-act="seg" data-id="library:dict">Открыть словарь</button>';
@@ -1280,9 +1306,9 @@ function renderRead(){
 function pairsSection(books){
   const owners = state.books.filter(b => b.pair && state.books.some(x => x.id === b.pair.id));
   let h = '<div class="spacer"></div><h2 class="sec-title">Параллельное чтение</h2><p class="sec-note">Свяжи оригинал с переводом: в читалке появится режим с двумя текстами, главы листаются вместе.</p>';
-  if (owners.length) h += '<div>' + owners.map(o => { const t = state.books.find(x => x.id === o.pair.id); return '<div class="book"><span class="book-open"><span class="book-t">' + esc(o.title) + '</span><span class="book-m"><span>и</span><span>' + esc(t.title) + '</span></span></span><button class="book-del" data-act="pairbreak" data-id="' + o.id + '">Разорвать</button></div>'; }).join('') + '</div>';
+  if (owners.length) h += '<div>' + owners.map(o => { const t = state.books.find(x => x.id === o.pair.id); return '<div class="book"><span class="book-open"><span class="book-t">' + esc(o.title) + '</span><span class="book-m"><span>и</span><span>' + esc(t.title) + '</span></span></span><button class="book-del" data-act="pairbreak" data-id="' + esc(o.id) + '">Разорвать</button></div>'; }).join('') + '</div>';
   if (books.length >= 2){
-    const opts = sel => books.map(b => '<option value="' + b.id + '"' + (sel === b.id ? ' selected' : '') + '>' + esc(b.title) + (b.lang === 'en' ? ' (EN)' : ' (RU)') + '</option>').join('');
+    const opts = sel => books.map(b => '<option value="' + esc(b.id) + '"' + (sel === b.id ? ' selected' : '') + '>' + esc(b.title) + (b.lang === 'en' ? ' (EN)' : ' (RU)') + '</option>').join('');
     const a = state.pairA || books[0].id, bId = state.pairB || (books.find(x => x.id !== a) || books[0]).id;
     h += '<div style="margin-top:12px"><label class="dfield" for="pair-a">Книга</label><select id="pair-a" class="pick" style="margin:0 0 6px">' + opts(a) + '</select>'
       + '<label class="dfield" for="pair-b">Ее перевод</label><select id="pair-b" class="pick" style="margin:0 0 12px">' + opts(bId) + '</select>'
@@ -1302,7 +1328,7 @@ function dictBody(s){
   } else h += '<p class="s-hint">Пока пусто.</p>';
   h += '<div id="dlist">' + list.map(w => {
     const open = s.open === w.id;
-    let it = '<div class="dword"><button class="dword-head" data-act="dword" data-id="' + w.id + '" aria-expanded="' + open + '"><span class="dword-t">' + esc(w.term) + '</span>' + (w.phon ? '<span class="dword-ph">' + esc(w.phon) + '</span>' : '') + (w.tr ? '<span class="dword-tr">' + esc(w.tr) + '</span>' : '') + (w.ctx && !open ? '<span class="dword-cx">' + esc(w.ctx) + '</span>' : '') + '</button>';
+    let it = '<div class="dword"><button class="dword-head" data-act="dword" data-id="' + esc(w.id) + '" aria-expanded="' + open + '"><span class="dword-t">' + esc(w.term) + '</span>' + (w.phon ? '<span class="dword-ph">' + esc(w.phon) + '</span>' : '') + (w.tr ? '<span class="dword-tr">' + esc(w.tr) + '</span>' : '') + (w.ctx && !open ? '<span class="dword-cx">' + esc(w.ctx) + '</span>' : '') + '</button>';
     if (open){
       it += '<div class="dword-body">'
         + '<label class="dfield" for="dw-term">Слово или фраза</label><input id="dw-term" class="dinput" value="' + esc(w.term) + '" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">'
@@ -1310,7 +1336,7 @@ function dictBody(s){
         + (w.def ? '<p class="dfield">Значение</p><p class="s-p" style="font-size:15px">' + esc(w.def) + '</p>' : '')
         + (w.ctx ? '<p class="dfield">Контекст</p><p class="dword-cx" style="margin:0">' + esc(w.ctx) + '</p>' : '')
         + (w.bookTitle ? '<p class="dfield">' + esc(w.bookTitle) + ', ' + esc(fmtDay(dayKey(new Date(w.addedAt))).toLowerCase()) + '</p>' : '')
-        + '<div class="drow"><button class="btn primary small" data-act="dwsave" data-id="' + w.id + '">Сохранить</button><button class="btn ghost small" data-act="dwdel" data-id="' + w.id + '">' + (s.confirmDel === w.id ? 'Точно удалить?' : 'Удалить') + '</button></div></div>';
+        + '<div class="drow"><button class="btn primary small" data-act="dwsave" data-id="' + esc(w.id) + '">Сохранить</button><button class="btn ghost small" data-act="dwdel" data-id="' + esc(w.id) + '">' + (s.confirmDel === w.id ? 'Точно удалить?' : 'Удалить') + '</button></div></div>';
     }
     return it + '</div>';
   }).join('') + '</div>';
@@ -1581,11 +1607,11 @@ function renderRPanel(){
   } else if (P.type === 'settings'){
     const S = state.rprefs;
     inner = '<div class="rp-head"><div class="rp-title">Текст</div><button class="rp-x" data-act="rpclose" aria-label="Закрыть">×</button></div>'
-      + '<p class="rp-k">Тема</p><div class="rp-swatches">' + R_THEMES.map(([k, l]) => { const tk = k === 'auto' ? readerTheme() : k; return '<button class="rp-sw rt-' + tk + '" style="background:var(--r-bg);color:var(--r-fg)" data-act="rptheme" data-id="' + k + '" aria-pressed="' + (S.theme === k) + '"><b>Аа</b>' + l + '</button>'; }).join('') + '</div>'
+      + '<p class="rp-k">Тема</p><div class="rp-swatches">' + R_THEMES.map(([k, l]) => { const tk = k === 'auto' ? readerTheme() : k; return '<button class="rp-sw rt-' + tk + '" style="background:var(--r-bg);color:var(--r-fg)" data-act="rptheme" data-id="' + esc(k) + '" aria-pressed="' + (S.theme === k) + '"><b>Аа</b>' + l + '</button>'; }).join('') + '</div>'
       + '<p class="rp-k">Размер шрифта</p><div class="rp-step"><button data-act="rpsize" data-id="-1" aria-label="Меньше">А−</button><output>' + S.size + '</output><button data-act="rpsize" data-id="1" aria-label="Больше">А+</button></div>'
-      + '<p class="rp-k">Шрифт</p><div class="rp-seg">' + [['serif','Literata'],['georgia','Georgia'],['sans','Без засечек']].map(([k, l]) => '<button data-act="rpfont" data-id="' + k + '" aria-pressed="' + (S.font === k) + '">' + l + '</button>').join('') + '</div>'
-      + '<p class="rp-k">Межстрочный интервал</p><div class="rp-seg">' + [[1.45,'Плотно'],[1.65,'Обычно'],[1.85,'Свободно']].map(([k, l]) => '<button data-act="rplh" data-id="' + k + '" aria-pressed="' + (S.lh === k) + '">' + l + '</button>').join('') + '</div>'
-      + '<p class="rp-k">Поля</p><div class="rp-seg">' + [['s','Узкие'],['m','Средние'],['l','Широкие']].map(([k, l]) => '<button data-act="rpmargin" data-id="' + k + '" aria-pressed="' + (S.margin === k) + '">' + l + '</button>').join('') + '</div>'
+      + '<p class="rp-k">Шрифт</p><div class="rp-seg">' + [['serif','Literata'],['georgia','Georgia'],['sans','Без засечек']].map(([k, l]) => '<button data-act="rpfont" data-id="' + esc(k) + '" aria-pressed="' + (S.font === k) + '">' + l + '</button>').join('') + '</div>'
+      + '<p class="rp-k">Межстрочный интервал</p><div class="rp-seg">' + [[1.45,'Плотно'],[1.65,'Обычно'],[1.85,'Свободно']].map(([k, l]) => '<button data-act="rplh" data-id="' + esc(k) + '" aria-pressed="' + (S.lh === k) + '">' + l + '</button>').join('') + '</div>'
+      + '<p class="rp-k">Поля</p><div class="rp-seg">' + [['s','Узкие'],['m','Средние'],['l','Широкие']].map(([k, l]) => '<button data-act="rpmargin" data-id="' + esc(k) + '" aria-pressed="' + (S.margin === k) + '">' + l + '</button>').join('') + '</div>'
       + '<p class="rp-k">Выравнивание</p><div class="rp-seg"><button data-act="rpjust" data-id="1" aria-pressed="' + !!S.justify + '">По ширине</button><button data-act="rpjust" data-id="0" aria-pressed="' + !S.justify + '">По левому краю</button></div>'
       + '<p class="rp-k">Язык книги</p><div class="rp-seg"><button data-act="rplang" data-id="ru" aria-pressed="' + (R.book.lang !== 'en') + '">Русский</button><button data-act="rplang" data-id="en" aria-pressed="' + (R.book.lang === 'en') + '">Английский</button></div>';
     const pair = pairOf(R.id);
@@ -1597,7 +1623,7 @@ function renderRPanel(){
     }
   } else if (P.type === 'toc'){
     inner = '<div class="rp-head"><div class="rp-title">Оглавление</div><button class="rp-x" data-act="rpclose" aria-label="Закрыть">×</button></div><div class="rp-toc">'
-      + R.book.chapters.map((c, i) => '<button data-act="rgoto" data-id="' + i + '" aria-current="' + (i === R.ch) + '">' + esc(c.title) + '</button>').join('') + '</div>';
+      + R.book.chapters.map((c, i) => '<button data-act="rgoto" data-id="' + esc(i) + '" aria-current="' + (i === R.ch) + '">' + esc(c.title) + '</button>').join('') + '</div>';
   }
   box.innerHTML = '<div class="rshade" data-act="rpclose"></div><div class="rpanel" role="dialog" aria-label="' + (P.type === 'word' ? 'Слово' : P.type === 'toc' ? 'Оглавление' : 'Настройки текста') + '"><div class="rpanel-in">' + inner + '</div></div>';
   navSoon();
@@ -1882,7 +1908,7 @@ function paneHtml(book, chIndex, paneId, primary){
   const showTitle = ch.title && !/<h[234]>/.test(ch.html.slice(0, 600));
   const prev = chIndex > 0 ? book.chapters[chIndex - 1] : null, next = chIndex < n - 1 ? book.chapters[chIndex + 1] : null;
   const lang = book.lang === 'en' ? 'en' : 'ru';
-  return '<div class="rscroll rpane" id="' + paneId + '" data-book="' + book.id + '">'
+  return '<div class="rscroll rpane" id="' + paneId + '" data-book="' + esc(book.id) + '">'
     + '<p class="rch-k">Глава ' + (chIndex + 1) + ' из ' + n + (primary ? '' : ', ' + (lang === 'en' ? 'английский' : 'русский')) + '</p>'
     + (showTitle ? '<h1 class="rch-title" lang="' + lang + '">' + esc(ch.title) + '</h1>' : '')
     + '<article class="rtext" lang="' + lang + '">' + ch.html + '</article>'
@@ -1970,7 +1996,7 @@ function expMoneyBlock(e){
     + '<div class="money-row"><div class="field-col"><label for="exp-price">Цена одного раза, ' + esc(cur) + '</label><input id="exp-price" inputmode="decimal" enterkeyhint="done" placeholder="например, 1500" value="' + esc(m.price ? String(m.price) : '') + '"></div>'
     + '<div class="field-col"><label for="exp-n">Сколько раз</label><input id="exp-n" inputmode="decimal" enterkeyhint="done" placeholder="1" value="' + esc(m.n ? String(m.n) : '') + '"></div></div>'
     + '<div class="chips wrap"><button class="chip" data-act="expper" data-id="day" aria-pressed="' + (per === 'day') + '">в день</button><button class="chip" data-act="expper" data-id="week" aria-pressed="' + (per === 'week') + '">в неделю</button>'
-    + EXP_CURS.map(c => '<button class="chip" data-act="expcur" data-id="' + c + '" aria-pressed="' + (c === cur) + '">' + c + '</button>').join('') + '</div></div>';
+    + EXP_CURS.map(c => '<button class="chip" data-act="expcur" data-id="' + esc(c) + '" aria-pressed="' + (c === cur) + '">' + c + '</button>').join('') + '</div></div>';
 }
 /* Шкала здоровья для отказа от курения и кальяна. Сроки и формулировки ВОЗ (who.int, Tobacco: health benefits of smoking cessation, 2020);
    ВОЗ пишет о курении вообще, про кальян CDC: дым не менее токсичен, чем сигаретный. Отсчет от последнего срыва. */
@@ -1992,7 +2018,7 @@ function healthBlock(e){
   const lo = Math.log(20 * H_MIN), hi = Math.log(15 * H_Y);
   const pos = v => Math.min(100, Math.max(0, (Math.log(Math.max(v, 60000)) - lo) / (hi - lo) * 100));
   const frac = pos(ms);
-  return '<p class="s-h">Здоровье</p><div class="health" data-health="' + e.id + '">'
+  return '<p class="s-h">Здоровье</p><div class="health" data-health="' + esc(e.id) + '">'
     + '<p class="exp-sub">' + done + ' из ' + HEALTH.length + ' этапов восстановления пройдено' + (e.status === 'active' ? ', отсчет от последнего срыва' : '') + '</p>'
     + '<div class="hbar" aria-hidden="true"><i style="width:' + frac.toFixed(1) + '%"></i>' + HEALTH.map(h => '<b class="' + (ms >= h.to ? 'on' : '') + '" style="left:' + pos(h.to).toFixed(1) + '%"></b>').join('') + '</div>'
     + '<div class="hbar-l" aria-hidden="true"><span>20 мин</span><span>1 год</span><span>15 лет</span></div>'
@@ -2095,14 +2121,14 @@ function figSvg(f, level, opts){
   const lv = Math.min(1, Math.max(0, level || 0)), y = figY(f, lv);
   const amp = opts.still ? 0 : 2.6 * Math.sin(Math.PI * lv);
   let wave = 'M-120 0'; for (let x = -120; x < 240; x += 20) wave += 'Q' + (x + 10) + ' ' + (((x / 20) % 2) ? amp : -amp).toFixed(2) + ' ' + (x + 20) + ' 0';
-  return '<svg class="fig' + (opts.still ? ' still' : '') + '" viewBox="0 0 120 120" role="img" aria-label="' + esc(f.n) + ', заполнено ' + Math.round(lv * 100) + '%"' + (opts.exp ? ' data-exp="' + esc(opts.exp) + '"' : '') + ' data-fig="' + f.id + '">'
+  return '<svg class="fig' + (opts.still ? ' still' : '') + '" viewBox="0 0 120 120" role="img" aria-label="' + esc(f.n) + ', заполнено ' + Math.round(lv * 100) + '%"' + (opts.exp ? ' data-exp="' + esc(opts.exp) + '"' : '') + ' data-fig="' + esc(f.id) + '">'
     + '<defs><clipPath id="' + k + 'c"><path d="' + f.body + '"/></clipPath><linearGradient id="' + k + 'g" x1="0" y1="0" x2="0" y2="1"><stop class="fs1" offset="0"/><stop class="fs2" offset=".5"/><stop class="fs3" offset="1"/></linearGradient></defs>'
     + '<g clip-path="url(#' + k + 'c)">' + (lv > 0 ? '<g class="fig-lvl" style="transform:translateY(' + y.toFixed(2) + 'px)"><g class="fig-wave"><path d="' + wave + 'V140H-120Z" fill="url(#' + k + 'g)"/><path class="fig-crest" d="' + wave + '"/></g></g>' : '') + '</g>'
     + '<path class="fig-body" d="' + f.body + '"/>' + (f.decor ? '<path class="fig-decor" d="' + f.decor + '"/>' : '')
     + '</svg>';
 }
 function figPicker(cur){
-  return '<div class="figs">' + EXP_FIGS.map(f => '<button class="figc" data-act="expfig" data-id="' + f.id + '" aria-pressed="' + (f.id === cur) + '">' + figSvg(f, 0.5, { still:true, stage: 3 }) + '<span>' + esc(f.n) + '</span></button>').join('') + '</div>';
+  return '<div class="figs">' + EXP_FIGS.map(f => '<button class="figc" data-act="expfig" data-id="' + esc(f.id) + '" aria-pressed="' + (f.id === cur) + '">' + figSvg(f, 0.5, { still:true, stage: 3 }) + '<span>' + esc(f.n) + '</span></button>').join('') + '</div>';
 }
 function mileTrack(e){
   const m = expMile(e); const extra = m.next > 365 ? [m.next] : [];
@@ -2197,13 +2223,13 @@ function expCard(e, compact){
   let actions = '';
   if (active){
     if (e.type === 'avoid') actions = mark === 'fail' ? '<span class="exp-done">Сегодня срыв, таймер с нуля</span>' : '';
-    else actions = '<button class="btn ' + (mark === 'ok' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':ok">Сделал</button><button class="btn ' + (mark === 'fail' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':fail">Пропустил</button>';
+    else actions = '<button class="btn ' + (mark === 'ok' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + esc(e.id) + ':ok">Сделал</button><button class="btn ' + (mark === 'fail' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + esc(e.id) + ':fail">Пропустил</button>';
   } else actions = '<span class="exp-done">' + (e.status === 'done' ? '<b>Завершен</b>' : '<b>Остановлен</b>') + ', ' + expOkDays(e) + ' ' + plural(expOkDays(e), 'день', 'дня', 'дней') + ' в зачет</span>';
   return '<div class="exp">'
-    + '<div class="exp-head"><button class="exp-title" data-act="expopen" data-id="' + e.id + '">' + esc(e.title) + '<br><span class="exp-type ' + e.type + '">' + (e.type === 'avoid' ? 'отказ' : 'делать') + (e.target ? ', цель ' + e.target + ' ' + plural(e.target, 'день', 'дня', 'дней') : '') + '</span></button>'
-    + (compact ? '' : '<button class="iconbtn" data-act="expopen" data-id="' + e.id + '" aria-label="Подробнее">›</button>') + '</div>'
-    + '<div class="exp-body"><button class="exp-fig" data-act="expopen" data-id="' + e.id + '" aria-label="Подробнее">' + figSvg(expFig(e), expLevel(e), { exp: e.id, stage: expStage(e) }) + '</button>'
-    + '<div class="exp-info"><div class="exp-timer" data-exp="' + e.id + '">' + esc(expTimerText(e)) + '</div><div class="exp-sub" data-expsub="' + e.id + '">' + esc(expSubText(e)) + '</div></div></div>'
+    + '<div class="exp-head"><button class="exp-title" data-act="expopen" data-id="' + esc(e.id) + '">' + esc(e.title) + '<br><span class="exp-type ' + e.type + '">' + (e.type === 'avoid' ? 'отказ' : 'делать') + (e.target ? ', цель ' + e.target + ' ' + plural(e.target, 'день', 'дня', 'дней') : '') + '</span></button>'
+    + (compact ? '' : '<button class="iconbtn" data-act="expopen" data-id="' + esc(e.id) + '" aria-label="Подробнее">›</button>') + '</div>'
+    + '<div class="exp-body"><button class="exp-fig" data-act="expopen" data-id="' + esc(e.id) + '" aria-label="Подробнее">' + figSvg(expFig(e), expLevel(e), { exp: e.id, stage: expStage(e) }) + '</button>'
+    + '<div class="exp-info"><div class="exp-timer" data-exp="' + esc(e.id) + '">' + esc(expTimerText(e)) + '</div><div class="exp-sub" data-expsub="' + esc(e.id) + '">' + esc(expSubText(e)) + '</div></div></div>'
     + (actions ? '<div class="exp-actions">' + actions + '</div>' : '')
     + '</div>';
 }
@@ -2223,7 +2249,7 @@ function expNewBody(s){
     + '<div class="presets">' + EXP_PRESETS.map(p => '<button class="chip" data-act="exppreset" data-id="' + esc(p.title) + '|' + p.type + '">' + esc(p.title) + '</button>').join('') + '</div>'
     + '<div class="field-col"><label for="exp-title">Название</label><input id="exp-title" value="' + esc(s.title || '') + '" placeholder="Например, без сладкого" maxlength="60" enterkeyhint="done"></div>'
     + '<div class="field-col"><label>Тип</label><div class="tiny-seg"><button data-act="exptype" data-id="avoid" aria-pressed="' + (s.type !== 'do') + '">Отказ</button><button data-act="exptype" data-id="do" aria-pressed="' + (s.type === 'do') + '">Делать каждый день</button></div></div>'
-    + '<div class="field-col"><label>Цель, дней</label><div class="chips wrap">' + EXP_TARGETS.map(t => '<button class="chip" data-act="exptarget" data-id="' + t + '" aria-pressed="' + (s.target === t) + '">' + t + '</button>').join('') + '<button class="chip" data-act="exptarget" data-id="0" aria-pressed="' + (!s.target) + '">Без срока</button></div></div>'
+    + '<div class="field-col"><label>Цель, дней</label><div class="chips wrap">' + EXP_TARGETS.map(t => '<button class="chip" data-act="exptarget" data-id="' + esc(t) + '" aria-pressed="' + (s.target === t) + '">' + t + '</button>').join('') + '<button class="chip" data-act="exptarget" data-id="0" aria-pressed="' + (!s.target) + '">Без срока</button></div></div>'
     + '<div class="field-col"><label>Фигурка</label>' + figPicker(expFig({ fig: s.fig, title: s.title, type: s.type }).id) + '</div>'
     + '<div class="field-col"><label for="exp-why">Зачем мне это</label><textarea id="exp-why" rows="2" placeholder="Одна фраза, к которой вернусь в момент слабости">' + esc(s.why || '') + '</textarea></div>';
 }
@@ -2233,7 +2259,7 @@ function expDetailBody(s){
   const since = new Date(e.startAt || e.createdAt);
   let h = '<p class="kicker">' + (e.type === 'avoid' ? 'Отказ' : 'Делать каждый день') + (e.status !== 'active' ? ', ' + (e.status === 'done' ? 'завершен' : 'остановлен') : '') + '</p><h1 class="s-title">' + esc(e.title) + '</h1>'
     + '<p class="s-en">с ' + esc(fmtDay(dayKey(since)).toLowerCase()) + (e.target ? ', цель ' + e.target + ' ' + plural(e.target, 'день', 'дня', 'дней') : '') + '</p>'
-    + '<div class="exp-hero">' + figSvg(expFig(e), expLevel(e), { exp: e.id, stage: expStage(e) }) + '<div><p class="exp-timer" data-exp="' + e.id + '" style="font-size:clamp(26px,7.4vw,36px)">' + esc(expTimerText(e)) + '</p><p class="exp-sub" data-expsub="' + e.id + '">' + esc(expSubText(e)) + '</p></div></div>'
+    + '<div class="exp-hero">' + figSvg(expFig(e), expLevel(e), { exp: e.id, stage: expStage(e) }) + '<div><p class="exp-timer" data-exp="' + esc(e.id) + '" style="font-size:clamp(26px,7.4vw,36px)">' + esc(expTimerText(e)) + '</p><p class="exp-sub" data-expsub="' + esc(e.id) + '">' + esc(expSubText(e)) + '</p></div></div>'
     + (e.target ? '<span class="exp-bar"><i style="width:' + Math.round(expProgress(e) * 100) + '%"></i></span>' : mileTrack(e))
     + (e.why ? '<p class="principle" style="margin:14px 0 6px">' + esc(e.why) + '</p>' : '')
     + (e.status === 'active' ? willQuoteHtml(willQuote(0, e)) : '')
@@ -2242,17 +2268,17 @@ function expDetailBody(s){
     + '<div class="heat-legend"><span><i class="ok" style="background:var(--v-justice)"></i>в зачет</span><span><i style="background:var(--accent)"></i>срыв</span><span><i style="background:var(--rule)"></i>без отметки</span></div>'
     + (expIsSmoke(e) ? healthBlock(e) : '')
     + expMoneyBlock(e)
-    + '<p class="s-h">Фигурка</p>' + (s.figs ? figPicker(expFig(e).id) + '<div class="exp-actions" style="margin-top:10px"><button class="btn ghost" data-act="expfigsoff">Оставить как есть</button></div>' : '<div class="exp-actions"><button class="btn ghost" data-act="expfigs" data-id="' + e.id + '">' + esc(expFig(e).n) + ', сменить</button></div>');
+    + '<p class="s-h">Фигурка</p>' + (s.figs ? figPicker(expFig(e).id) + '<div class="exp-actions" style="margin-top:10px"><button class="btn ghost" data-act="expfigsoff">Оставить как есть</button></div>' : '<div class="exp-actions"><button class="btn ghost" data-act="expfigs" data-id="' + esc(e.id) + '">' + esc(expFig(e).n) + ', сменить</button></div>');
   if (e.status === 'active'){
     const mark = expTodayMark(e);
     if (e.type !== 'avoid') h += '<p class="s-h">Сегодня</p><div class="exp-actions">'
-      + '<button class="btn ' + (mark === 'ok' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':ok">Сделал</button>'
-      + '<button class="btn ' + (mark === 'fail' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + e.id + ':fail">Пропустил</button></div>';
+      + '<button class="btn ' + (mark === 'ok' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + esc(e.id) + ':ok">Сделал</button>'
+      + '<button class="btn ' + (mark === 'fail' ? 'primary' : 'ghost') + '" data-act="expmark" data-id="' + esc(e.id) + ':fail">Пропустил</button></div>';
     h += '<p class="s-h">Управление</p><div class="exp-actions">'
-      + (e.type === 'avoid' ? '<button class="btn ghost" data-act="expmark" data-id="' + e.id + ':fail">' + (mark === 'fail' ? 'Снять срыв за сегодня' : 'Был срыв') + '</button>' : '')
-      + '<button class="btn ghost" data-act="expfinish" data-id="' + e.id + '">Завершить</button><button class="btn ghost" data-act="expstop" data-id="' + e.id + '">Остановить</button><button class="btn ghost" data-act="expdel" data-id="' + e.id + '">' + (s.confirmDel ? 'Точно удалить?' : 'Удалить') + '</button></div>';
+      + (e.type === 'avoid' ? '<button class="btn ghost" data-act="expmark" data-id="' + esc(e.id) + ':fail">' + (mark === 'fail' ? 'Снять срыв за сегодня' : 'Был срыв') + '</button>' : '')
+      + '<button class="btn ghost" data-act="expfinish" data-id="' + esc(e.id) + '">Завершить</button><button class="btn ghost" data-act="expstop" data-id="' + esc(e.id) + '">Остановить</button><button class="btn ghost" data-act="expdel" data-id="' + esc(e.id) + '">' + (s.confirmDel ? 'Точно удалить?' : 'Удалить') + '</button></div>';
   } else {
-    h += '<p class="s-h">Управление</p><div class="exp-actions"><button class="btn ghost" data-act="expresume" data-id="' + e.id + '">Возобновить</button><button class="btn ghost" data-act="expdel" data-id="' + e.id + '">' + (s.confirmDel ? 'Точно удалить?' : 'Удалить') + '</button></div>';
+    h += '<p class="s-h">Управление</p><div class="exp-actions"><button class="btn ghost" data-act="expresume" data-id="' + esc(e.id) + '">Возобновить</button><button class="btn ghost" data-act="expdel" data-id="' + esc(e.id) + '">' + (s.confirmDel ? 'Точно удалить?' : 'Удалить') + '</button></div>';
   }
   return h;
 }
@@ -2438,7 +2464,7 @@ function widgetHtml(id){
   if (id === 'time') return timeCard();
   if (id === 'weak'){ const weak = weakestVirtue(); if (!weak) return ''; const list = exercisesFor(weak.sub.map(x => x.id)).filter(e => !e.flow); const pick = list[dayIdx() % list.length]; return '<div class="card"><span class="card-k">Слабее всего за 30 дней: <span class="tx-' + weak.id + '">' + esc(weak.name.toLowerCase()) + '</span></span>' + exRow(pick) + '</div>'; }
   if (id === 'principle'){ const pr = principleOfDay(); return pr ? '<div class="card"><span class="card-k">Принцип дня</span><p class="principle">' + esc(pr) + '</p></div>' : ''; }
-  if (id === 'reading'){ const last = state.books.slice().sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0)).find(b => b.openedAt); if (!last) return ''; const p = bookProgress(last); return '<button class="card tap" data-act="ropen" data-id="' + last.id + '"><span class="card-k">Продолжить чтение</span><span class="card-t">' + esc(last.title) + '</span><span class="pbar"><i style="width:' + p + '%"></i></span><span class="card-s">' + p + '% прочитано' + (last.author ? ', ' + esc(last.author) : '') + '</span></button>'; }
+  if (id === 'reading'){ const last = state.books.slice().sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0)).find(b => b.openedAt); if (!last) return ''; const p = bookProgress(last); return '<button class="card tap" data-act="ropen" data-id="' + esc(last.id) + '"><span class="card-k">Продолжить чтение</span><span class="card-t">' + esc(last.title) + '</span><span class="pbar"><i style="width:' + p + '%"></i></span><span class="card-s">' + p + '% прочитано' + (last.author ? ', ' + esc(last.author) : '') + '</span></button>'; }
   if (id === 'word'){
     if (!state.dict.length) return '';
     const w = state.dict[(dayIdx() * 13 + (state.wordSeed || 0)) % state.dict.length];
@@ -2463,7 +2489,7 @@ function homeConfBody(s){
     + '<div class="tiny-seg"><button data-act="qsrc" data-id="on" aria-pressed="' + !state.qsrcOff + '">Из моих книг</button><button data-act="qsrc" data-id="off" aria-pressed="' + !!state.qsrcOff + '">Пересказ Портика</button></div>'
     + '<p class="s-h">Тема</p><p class="s-hint">Свои, из PyCharm и VS Code. У читалки своя тема в «Аа».</p>' + themeGridHtml()
     + '<p class="s-h">Виджеты на главной</p><p class="s-hint">Что показывать и в каком порядке.</p>'
-    + '<div>' + conf.order.map((id, i) => { const w = HOME_WIDGETS.find(x => x.id === id); const on = !conf.off.has(id); return '<div class="hrow"><span class="hn' + (on ? '' : ' off') + '">' + esc(w.name) + '</span><button data-act="homeon" data-id="' + id + '" aria-pressed="' + on + '" aria-label="Показывать">' + (on ? 'вкл' : 'выкл') + '</button><button data-act="homeup" data-id="' + id + '" aria-label="Выше"' + (i === 0 ? ' disabled' : '') + '>↑</button><button data-act="homedown" data-id="' + id + '" aria-label="Ниже"' + (i === conf.order.length - 1 ? ' disabled' : '') + '>↓</button></div>'; }).join('') + '</div>'
+    + '<div>' + conf.order.map((id, i) => { const w = HOME_WIDGETS.find(x => x.id === id); const on = !conf.off.has(id); return '<div class="hrow"><span class="hn' + (on ? '' : ' off') + '">' + esc(w.name) + '</span><button data-act="homeon" data-id="' + esc(id) + '" aria-pressed="' + on + '" aria-label="Показывать">' + (on ? 'вкл' : 'выкл') + '</button><button data-act="homeup" data-id="' + esc(id) + '" aria-label="Выше"' + (i === 0 ? ' disabled' : '') + '>↑</button><button data-act="homedown" data-id="' + esc(id) + '" aria-label="Ниже"' + (i === conf.order.length - 1 ? ' disabled' : '') + '>↓</button></div>'; }).join('') + '</div>'
     + '<p class="s-h">Иконки на экран «Домой»</p><p class="s-hint">Настоящих виджетов у веб-приложений на айфоне нет, зато можно вынести отдельные экраны как иконки. Открой нужный, потом «Поделиться» и «На экран Домой». У такой иконки свое хранилище, поэтому туда идет только то, что не меняется: цитата и упражнение дня считаются от даты, а время и возраст зашиты в ссылку.</p>'
     + '<a class="wlink" href="' + wq + '" target="_blank" rel="noopener noreferrer">Цитата дня<small>Одна цитата на экран, меняется раз в день</small></a>'
     + '<a class="wlink" href="' + we + '" target="_blank" rel="noopener noreferrer">Упражнение дня<small>Шаги практики, та же, что в Портике</small></a>'
@@ -2491,7 +2517,7 @@ function themeGridHtml(){
   const groups = [...new Set(APP_THEMES.map(t => t.group))];
   return groups.map(g => '<p class="theme-group">' + esc(g) + '</p><div class="theme-grid">' + APP_THEMES.filter(t => t.group === g).map(t => {
     const paper = t.id === 'auto' ? 'var(--paper)' : t.paper, text = t.id === 'auto' ? 'var(--text)' : t.text;
-    return '<button class="tsw" data-act="theme" data-id="' + t.id + '" aria-pressed="' + (state.theme === t.id) + '" style="background:' + paper + ';color:' + text + '"><b>Аа</b><span>' + esc(t.name) + '</span><span class="dots">' + t.v.map(cl => '<i style="background:' + cl + '"></i>').join('') + '</span></button>';
+    return '<button class="tsw" data-act="theme" data-id="' + esc(t.id) + '" aria-pressed="' + (state.theme === t.id) + '" style="background:' + paper + ';color:' + text + '"><b>Аа</b><span>' + esc(t.name) + '</span><span class="dots">' + t.v.map(cl => '<i style="background:' + cl + '"></i>').join('') + '</span></button>';
   }).join('') + '</div>').join('');
 }
 /* ---------- v4: sea of philosophy ---------- */
@@ -2891,7 +2917,7 @@ function renderVoyage(){
     + (cur.id !== 'portik' ? '<line class="route" x1="' + home.x + '" y1="' + home.y + '" x2="' + cur.x + '" y2="' + cur.y + '"/>' : '')
     + HARBORS.map(h => {
         const vis = v.visited.has(h.id) || h.id === 'portik';
-        return '<g class="harbor ' + REL[h.rel].cls + (vis ? ' visited' : '') + (h.id === cur.id ? ' here' : '') + '" data-act="dock" data-id="' + h.id + '" role="button" tabindex="0" aria-label="' + esc(h.name) + (vis ? ', посещено' : '') + '">'
+        return '<g class="harbor ' + REL[h.rel].cls + (vis ? ' visited' : '') + (h.id === cur.id ? ' here' : '') + '" data-act="dock" data-id="' + esc(h.id) + '" role="button" tabindex="0" aria-label="' + esc(h.name) + (vis ? ', посещено' : '') + '">'
           + '<circle class="pier" cx="' + h.x + '" cy="' + h.y + '" r="' + (h.id === 'portik' ? 11 : 8) + '"/>'
           + (vis ? '<path class="flag" d="M' + (h.x + 3) + ' ' + (h.y - 12) + ' v-9 l7 3 l-7 3"/>' : '')
           + '<text class="harbor-name" x="' + h.x + '" y="' + (h.y + 20) + '" text-anchor="middle">' + esc(h.short) + '</text></g>';
@@ -2904,7 +2930,7 @@ function renderVoyage(){
     + '<div class="sea-wrap">' + svg + '</div>'
     + '<div class="legend sea-legend"><span><i class="r-root"></i>истоки</span><span><i class="r-rival"></i>соперники</span><span><i class="r-kin"></i>родня по духу</span><span><i class="r-heir"></i>наследники</span></div>'
     + '<p class="fine">Посещено ' + v.visited.size + ' из ' + (HARBORS.length - 1) + '. Сейчас: ' + esc(cur.name) + '.</p>'
-    + groups.map(g => '<h2 class="sec-title" style="margin-top:22px">' + esc(g.i.name) + '</h2><div>' + g.list.map(h => '<button class="row" data-act="dock" data-id="' + h.id + '"><span class="disc" style="font-size:14px">' + (v.visited.has(h.id) || h.id === 'portik' ? '⚑' : '') + '</span><span><span class="row-title">' + esc(h.name) + '</span><span class="row-src">' + esc(h.era) + ', ' + REL[h.rel].name + '</span></span><span class="row-time">' + esc(h.id === cur.id ? 'ты здесь' : '') + '</span></button>').join('') + '</div>').join('');
+    + groups.map(g => '<h2 class="sec-title" style="margin-top:22px">' + esc(g.i.name) + '</h2><div>' + g.list.map(h => '<button class="row" data-act="dock" data-id="' + esc(h.id) + '"><span class="disc" style="font-size:14px">' + (v.visited.has(h.id) || h.id === 'portik' ? '⚑' : '') + '</span><span><span class="row-title">' + esc(h.name) + '</span><span class="row-src">' + esc(h.era) + ', ' + REL[h.rel].name + '</span></span><span class="row-time">' + esc(h.id === cur.id ? 'ты здесь' : '') + '</span></button>').join('') + '</div>').join('');
 }
 function harborBody(s){
   const h = HMAP[s.id]; if (!h) return '';
@@ -2917,11 +2943,11 @@ function harborBody(s){
     + (h.who ? '<p class="s-h">Кто</p><p class="s-p" style="font-size:15px">' + esc(h.who) + '</p>' : '')
     + (h.quote ? '<p class="s-quote">' + esc(qShow(h.quote).t) + '</p><p class="s-ref" style="margin-bottom:8px">' + esc(qShow(h.quote).r) + '</p>' : '') + noteBtn('noteharbor', h.id)
     + ol('Основные тезисы', h.theses)
-    + ((h.terms && h.terms.length) ? '<p class="s-h">Ключевые понятия</p><ul class="s-ul">' + h.terms.map(t => '<li><b>' + esc(t[0]) + '</b>: ' + esc(t[1]) + '</li>').join('') + '</ul><div class="drow" style="margin-top:8px"><button class="btn ghost small" data-act="harborquizlet" data-id="' + h.id + '">Понятия в Quizlet</button></div>' : '')
+    + ((h.terms && h.terms.length) ? '<p class="s-h">Ключевые понятия</p><ul class="s-ul">' + h.terms.map(t => '<li><b>' + esc(t[0]) + '</b>: ' + esc(t[1]) + '</li>').join('') + '</ul><div class="drow" style="margin-top:8px"><button class="btn ghost small" data-act="harborquizlet" data-id="' + esc(h.id) + '">Понятия в Quizlet</button></div>' : '')
     + ul('Что читать', h.texts)
     + ul('Где сходится со Стоей', h.agree) + ul('Где спорит', h.disagree)
     + (h.ex.length ? '<p class="s-h">Что взять с собой</p><div>' + h.ex.map(id => EXMAP[id]).filter(Boolean).map(exRow).join('') + '</div>' : '')
-    + (neighbors.length ? '<p class="s-h">Соседние пристани</p><div class="chips wrap">' + neighbors.map(n => '<button class="chip" data-act="dock" data-id="' + n.id + '">' + esc(n.short) + '</button>').join('') + '</div>' : '');
+    + (neighbors.length ? '<p class="s-h">Соседние пристани</p><div class="chips wrap">' + neighbors.map(n => '<button class="chip" data-act="dock" data-id="' + esc(n.id) + '">' + esc(n.short) + '</button>').join('') + '</div>' : '');
 }
 async function dock(id){
   const h = HMAP[id]; if (!h) return;
@@ -3227,10 +3253,10 @@ try { history.replaceState({ pk: NAV.sid, d: 0 }, ''); } catch (e) {}
 })();
 
 function renderTabs(){
-  $tabs.innerHTML = TABS.map(t => '<button class="tab" data-act="tab" data-id="'+t.id+'"'+(state.tab===t.id?' aria-current="page"':'')+'>'+ICON[t.icon]+'<span>'+t.label+'</span><span class="tab-dot"></span></button>').join('');
+  $tabs.innerHTML = TABS.map(t => '<button class="tab" data-act="tab" data-id="'+esc(t.id)+'"'+(state.tab===t.id?' aria-current="page"':'')+'>'+ICON[t.icon]+'<span>'+t.label+'</span><span class="tab-dot"></span></button>').join('');
 }
 function exRow(e){
-  return '<button class="row" data-act="ex" data-id="'+e.id+'">'
+  return '<button class="row" data-act="ex" data-id="'+esc(e.id)+'">'
     + '<span class="disc" aria-label="Дисциплина">'+esc(discLabel(e.disc))+'</span>'
     + '<span><span class="row-title">'+esc(e.title)+'</span>'
     + (e.en ? '<span class="row-en">'+esc(e.en)+'</span>' : '')
@@ -3239,15 +3265,15 @@ function exRow(e){
 }
 function svChip(id){
   const s = SUBMAP[id], v = SUB2V[id];
-  return '<button class="svchip" data-act="subvirtue" data-id="'+id+'"><span class="sw bg-'+v+'"></span>'+esc(s.name)+'</button>';
+  return '<button class="svchip" data-act="subvirtue" data-id="'+esc(id)+'"><span class="sw bg-'+v+'"></span>'+esc(s.name)+'</button>';
 }
 
 function renderPractice(){
   const srcChips = [['all','Все']].concat(Object.keys(SRC).map(k => [k, SRC[k].name]));
   const list = EX.filter(e => (state.src === 'all' || e.src === state.src) && (state.disc.size === 0 || e.disc.some(d => state.disc.has(d))));
   let html = '<p class=\"sec-note\">Античные упражнения, упражнения Пильюччи и практики по мотивам «Нового стоицизма» Беккера.</p>'
-    + '<div class="chips" role="group" aria-label="Источник">'+srcChips.map(([k,l]) => '<button class="chip" data-act="src" data-id="'+k+'" aria-pressed="'+(state.src===k)+'">'+esc(l)+'</button>').join('')+'</div>'
-    + '<div class="chips" role="group" aria-label="Дисциплина">'+[1,2,3].map(n => '<button class="chip" data-act="disc" data-id="'+n+'" aria-pressed="'+state.disc.has(n)+'"><span class="n">'+DISC[n].n+'</span>'+DISC[n].name+'</button>').join('')+'</div>';
+    + '<div class="chips" role="group" aria-label="Источник">'+srcChips.map(([k,l]) => '<button class="chip" data-act="src" data-id="'+esc(k)+'" aria-pressed="'+(state.src===k)+'">'+esc(l)+'</button>').join('')+'</div>'
+    + '<div class="chips" role="group" aria-label="Дисциплина">'+[1,2,3].map(n => '<button class="chip" data-act="disc" data-id="'+esc(n)+'" aria-pressed="'+state.disc.has(n)+'"><span class="n">'+DISC[n].n+'</span>'+DISC[n].name+'</button>').join('')+'</div>';
   if (!list.length) return html + '<p class="empty">Под эти фильтры ничего не подходит. Сними один из них.</p>';
   Object.keys(SRC).forEach(k => {
     const g = list.filter(e => e.src === k);
@@ -3290,7 +3316,7 @@ function renderVirtue(){
   }
   const bars = VIRT.map(v => {
     const share = p.total ? Math.round(p.v[v.id] / p.total * 100) : 0;
-    return '<button class="bar-row" data-act="virtue" data-id="'+v.id+'"><span class="bar-name"><span class="sw bg-'+v.id+'"></span>'+esc(v.name)+'</span><span class="bar-track"><span class="bar-fill bg-'+v.id+'" style="width:'+share+'%"></span></span><span class="bar-val">'+share+'%</span></button>';
+    return '<button class="bar-row" data-act="virtue" data-id="'+esc(v.id)+'"><span class="bar-name"><span class="sw bg-'+v.id+'"></span>'+esc(v.name)+'</span><span class="bar-track"><span class="bar-fill bg-'+v.id+'" style="width:'+share+'%"></span></span><span class="bar-val">'+share+'%</span></button>';
   }).join('');
   return '<p class=\"sec-note\">Для стоиков добродетель одна: верное отношение ко всему. У нее четыре грани и восемнадцать составляющих, по Арию Дидиму. Беккер сохраняет это единство и понимает добродетель как совершенство способности действовать.</p>'
     + '<section class="panel" aria-label="Развитие добродетелей">'
@@ -3305,15 +3331,15 @@ function renderVirtue(){
     + '</section>'
     + '<h2 class="sec-title">Колесо добродетели</h2><p class="sec-note">Нажми на грань или составляющую, чтобы увидеть, что она значит и какие упражнения ее развивают. Чем насыщеннее цвет, тем больше практики.</p>'
     + wheel(p)
-    + '<div class="vgroups">'+VIRT.map(v => '<div class="vgroup"><button class="vgroup-head" data-act="virtue" data-id="'+v.id+'"><span class="sw bg-'+v.id+'"></span>'+esc(v.name)+' <span class="doc-term" style="font-size:15px">'+esc(v.gr)+'</span></button><div>'+v.sub.map(s => svChip(s.id)).join('')+'</div></div>').join('')+'</div>';
+    + '<div class="vgroups">'+VIRT.map(v => '<div class="vgroup"><button class="vgroup-head" data-act="virtue" data-id="'+esc(v.id)+'"><span class="sw bg-'+v.id+'"></span>'+esc(v.name)+' <span class="doc-term" style="font-size:15px">'+esc(v.gr)+'</span></button><div>'+v.sub.map(s => svChip(s.id)).join('')+'</div></div>').join('')+'</div>';
 }
 
 function renderTeaching(){
   return '<p class=\"sec-note\">Основоположения стоиков, перечитанные по методу Беккера: что отбросить, что сохранить и на какие факты сегодня опереться.</p>'
-    + '<div>'+DOCTRINES.map(d => '<button class="doc-row" data-act="doctrine" data-id="'+d.id+'"><span><span class="doc-title">'+esc(d.title)+'</span><span class="doc-short">'+esc(d.short)+'</span></span><span class="doc-term">'+esc(d.term)+'</span></button>').join('')+'</div>'
+    + '<div>'+DOCTRINES.map(d => '<button class="doc-row" data-act="doctrine" data-id="'+esc(d.id)+'"><span><span class="doc-title">'+esc(d.title)+'</span><span class="doc-short">'+esc(d.short)+'</span></span><span class="doc-term">'+esc(d.term)+'</span></button>').join('')+'</div>'
     + '<div class="spacer"></div>'
     + '<h2 class="sec-title">Моя цитадель</h2><p class="sec-note">Ум, свободный от страстей, это крепость. Здесь мои принципы: к ним возвращаюсь утром, вечером и когда штормит.</p>'
-    + '<div class="plist">'+state.principles.map((p,i) => '<div class="pitem"><label class="sr" for="pr'+i+'">Принцип '+(i+1)+'</label><textarea id="pr'+i+'" rows="2" data-pr="'+i+'" placeholder="Сформулируй принцип">'+esc(p)+'</textarea><button data-act="prdel" data-id="'+i+'" aria-label="Убрать принцип">×</button></div>').join('')+'</div>'
+    + '<div class="plist">'+state.principles.map((p,i) => '<div class="pitem"><label class="sr" for="pr'+i+'">Принцип '+(i+1)+'</label><textarea id="pr'+i+'" rows="2" data-pr="'+i+'" placeholder="Сформулируй принцип">'+esc(p)+'</textarea><button data-act="prdel" data-id="'+esc(i)+'" aria-label="Убрать принцип">×</button></div>').join('')+'</div>'
     + '<div class="actions-inline"><button class="btn ghost" data-act="pradd">Добавить принцип</button><button class="btn primary" data-act="prsave">Сохранить</button></div>'
     + '<h2 class="sec-title">Три дисциплины Эпиктета</h2><p class="sec-note">Каркас практики: каждое упражнение помечено своей дисциплиной.</p>'
     + '<ul class="disc-list">'+[1,2,3].map(n => '<li><span class="disc">'+DISC[n].n+'</span><span><b>'+DISC[n].name+'</b>: '+esc(DISC[n].note)+'.</span></li>').join('')+'</ul>'
@@ -3395,7 +3421,9 @@ function widgetSummary(){
   };
 }
 function exportData(){
-  const data = { app:'portik', version:2, exportedAt: new Date().toISOString(), entries: state.entries, principles: state.principles, time: state.time, dict: state.dict, books: state.books, readerPrefs: state.rprefs, exps: state.exps, home: state.home, visits: state.visits, theme: state.theme, voyage: state.voyage, summary: widgetSummary() };
+  const data = { app:'portik', version:2, exportedAt: new Date().toISOString(), entries: state.entries, principles: state.principles, time: state.time, dict: state.dict, books: state.books, readerPrefs: state.rprefs, exps: state.exps, home: state.home, visits: state.visits, theme: state.theme, voyage: state.voyage, summary: null };
+  // сводка для виджетов вторична: если она падает на странных данных, копия все равно должна сохраниться
+  try { data.summary = widgetSummary(); } catch (e){ console.error(e); }
   const name = 'portik-' + today() + '.json';
   const blob = new Blob([JSON.stringify(data, null, 2)], { type:'application/json' });
   let file = null; try { file = new File([blob], name, { type:'application/json' }); } catch(e){}
@@ -3418,11 +3446,11 @@ async function importFile(file){
   if (Array.isArray(data.principles) && data.principles.length){ state.principles = data.principles.map(String); state.principlesDirty = false; await store.savePrinciples(state.principles); }
   if (Array.isArray(data.dict)){
     const have = new Set(state.dict.map(w => w.id)), terms = new Set(state.dict.map(w => w.term.toLowerCase()));
-    data.dict.forEach(w => { if (w && w.id && w.term && !have.has(w.id) && !terms.has(w.term.toLowerCase())) state.dict.push(w); });
+    data.dict.forEach(w => { if (w && w.id && typeof w.term === 'string' && w.term.trim() && !have.has(w.id) && !terms.has(w.term.toLowerCase())) state.dict.push(w); });
     saveDict();
   }
   if (Array.isArray(data.books)){
-    data.books.forEach(b => { const m = state.books.find(x => x.id === b.id); if (!m) return; if (b.pos && (b.openedAt || 0) > (m.openedAt || 0)){ m.pos = b.pos; m.openedAt = b.openedAt; } if (b.pair && !m.pair && state.books.some(x => x.id === b.pair.id)) m.pair = b.pair; });
+    data.books.forEach(b => { if (!b || typeof b !== 'object') return; const m = state.books.find(x => x.id === b.id); if (!m) return; if (b.pos && (b.openedAt || 0) > (m.openedAt || 0)){ m.pos = b.pos; m.openedAt = b.openedAt; } if (b.pair && !m.pair && state.books.some(x => x.id === b.pair.id)) m.pair = b.pair; });
     saveBooks();
   }
   if (Array.isArray(data.exps)){
@@ -3450,13 +3478,16 @@ async function importFile(file){
   }
   if (data.time && typeof data.time === 'object'){
     const t = data.time, log = Object.assign({}, state.time.log);
-    Object.keys(t.log || {}).forEach(k => { log[k] = Object.assign({}, log[k] || {}, t.log[k]); });
-    state.time = Object.assign({}, TIME_DEFAULT, state.time, t, { sinks: (Array.isArray(t.sinks) && t.sinks.length) ? t.sinks : state.time.sinks, log, birth: t.birth || state.time.birth });
+    Object.keys(t.log || {}).forEach(k => { const v = t.log[k]; if (v && typeof v === 'object' && !Array.isArray(v)) log[k] = Object.assign({}, log[k] || {}, v); });
+    // running берем только локальный: таймер из старой копии насчитал бы все часы с момента экспорта, а null из копии терял бы идущий здесь таймер
+    state.time = Object.assign({}, TIME_DEFAULT, state.time, t, { sinks: (Array.isArray(t.sinks) && t.sinks.length) ? t.sinks : state.time.sinks, log, birth: t.birth || state.time.birth, running: state.time.running });
     saveTime();
   }
   const merged = Array.from(map.values()).sort((a, b) => b.createdAt - a.createdAt);
   if (store.mode === 'db'){ for (const e of merged) if (!state.entries.some(x => x.id === e.id)) await store.add(e); }
   else { state.entries = merged; lsSet(LS_ENTRIES, state.entries); }
+  // в копии могут быть записи и поля неверного вида; прогоняем ту же чистку, что при запуске, и сохраняем исправленное
+  if (sanitizeState()){ if (store.mode !== 'db') lsSet(LS_ENTRIES, state.entries); saveBooks(); saveDict(); saveExps(); lsSet(LS_TIME, state.time); }
   renderMain();
   toast(added ? 'Копия загружена, ' + added + ' ' + plural(added, 'новая запись', 'новые записи', 'новых записей') : 'Копия загружена');
 }
@@ -3473,7 +3504,9 @@ function paintMain(){
   catch (e){
     try { console.error(e); } catch (x) {}
     const msg = String(e && e.message || e), stack = String(e && e.stack || msg).slice(0, 900);
-    $main.innerHTML = '<header class="page-head"><h1>Что-то сломалось</h1></header><div class="card"><p class="s-p">Этот экран не отрисовался. Данные на месте, остальные вкладки работают.</p><p class="fine" style="margin-top:10px;overflow-wrap:anywhere">' + esc(msg) + '</p><div class="drow" style="margin-top:12px"><button class="btn primary small" data-act="copyerr" data-id="' + esc(stack) + '">Скопировать ошибку</button><a class="btn ghost small" href="./?reset">Сбросить кэш</a></div></div>';
+    $main.innerHTML = '<header class="page-head"><h1>Что-то сломалось</h1></header><div class="card"><p class="s-p">Этот экран не отрисовался. Данные на месте, остальные вкладки работают.</p><p class="fine" style="margin-top:10px;overflow-wrap:anywhere">' + esc(msg) + '</p><div class="drow" style="margin-top:12px"><button class="btn primary small" data-act="copyerr" data-id="' + esc(stack) + '">Скопировать ошибку</button><a class="btn ghost small" href="./?reset">Сбросить кэш</a></div></div>'
+      // кнопки копии есть только в Дневнике; если он не отрисовался, без них нельзя ни спасти данные, ни загрузить исправленную копию
+      + (state.tab === 'journal' ? '<div class="actions-inline"><button class="btn primary" data-act="export">Сохранить копию</button><button class="btn ghost" data-act="import">Загрузить копию</button></div>' : '');
   }
 }
 function paintMainUnsafe(){
@@ -3482,7 +3515,7 @@ function paintMainUnsafe(){
   if (tab.id === 'today') body = renderToday();
   else {
     const seg = tab.segs ? (tab.segs.some(x => x[0] === state.sub[tab.id]) ? state.sub[tab.id] : tab.segs[0][0]) : '';
-    const head = '<header class="page-head"><h1>' + tab.label + '</h1>' + (tab.segs ? '<div class="segbar" role="tablist">' + tab.segs.map(([k, l]) => '<button role="tab" data-act="seg" data-id="' + tab.id + ':' + k + '" aria-pressed="' + (seg === k) + '">' + l + '</button>').join('') + '</div>' : '') + '</header>';
+    const head = '<header class="page-head"><h1>' + tab.label + '</h1>' + (tab.segs ? '<div class="segbar" role="tablist">' + tab.segs.map(([k, l]) => '<button role="tab" data-act="seg" data-id="' + esc(tab.id) + ':' + k + '" aria-pressed="' + (seg === k) + '">' + l + '</button>').join('') + '</div>' : '') + '</header>';
     const views = { 'practice:ex': renderPractice, 'practice:exp': renderExperiments, 'growth:virtue': renderVirtue, 'growth:progress': renderProgress, 'library:teaching': renderTeaching, 'library:books': renderRead, 'library:map': renderVoyage, 'library:dict': renderDictPage, 'journal:': renderJournal };
     body = head + (views[tab.id + ':' + seg] || (() => ''))();
   }
@@ -3622,7 +3655,7 @@ function stepBody(st, s){
   if (st.type === 'virtue'){
     const cur = a[st.key+'_v'] || '';
     return '<p class="s-q">'+esc(st.q)+'</p><div class="virtues" role="group" aria-label="Добродетель">'
-      + VIRTUES.map(v => '<button class="chip" data-act="vpick" data-id="'+v+'" aria-pressed="'+(cur===v)+'">'+v+'</button>').join('')+'</div>'
+      + VIRTUES.map(v => '<button class="chip" data-act="vpick" data-id="'+esc(v)+'" aria-pressed="'+(cur===v)+'">'+v+'</button>').join('')+'</div>'
       + '<label class="s-hint" for="ans" style="display:block">Как она проявится сегодня?</label><textarea id="ans" class="s-area" data-key="'+st.key+'" placeholder="Например: не перебивать на созвоне">'+esc(a[st.key]||'')+'</textarea>';
   }
   if (st.type === 'pickex'){
@@ -3630,7 +3663,7 @@ function stepBody(st, s){
     const ex = EXMAP[cur];
     return '<p class="s-q">'+esc(st.q)+'</p><p class="s-hint">Одна практика, к которой вернешься в течение дня. Вечером спрошу, как получилось.</p>'
       + '<label class="sr" for="pick">Упражнение</label><select id="pick" class="pick" data-key="'+st.key+'">'
-      + EX.filter(e => !e.flow).map(e => '<option value="'+e.id+'"'+(e.id===cur?' selected':'')+'>'+esc(e.title)+'</option>').join('')+'</select>'
+      + EX.filter(e => !e.flow).map(e => '<option value="'+esc(e.id)+'"'+(e.id===cur?' selected':'')+'>'+esc(e.title)+'</option>').join('')+'</select>'
       + (ex ? '<p class="s-idea">'+esc(ex.idea)+'</p>'+(ex.steps?'<ol class="steps">'+ex.steps.map(x => '<li><span>'+esc(x)+'</span></li>').join('')+'</ol>':'') : '');
   }
   if (st.type === 'principles'){
@@ -3676,7 +3709,7 @@ function sheetBody(s){
       + ((ex.sv && ex.sv.length) ? '<p class="s-h">Развивает</p><div>'+ex.sv.map(svChip).join('')+'</div>' : '')
       + (ex.id === 'time' ? '<p style="margin-top:20px"><button class="btn ghost" data-act="time">Открыть трекер времени</button></p>' : '')
       + '<div style="margin-top:14px">' + noteBtn('noteex', ex.id) + '</div>';
-    return { aria: ex.title, body, foot: '<button class="next" data-act="begin" data-id="'+ex.id+'">'+(ex.flow ? (ex.flow==='morning'?'Открыть утро':'Открыть вечер') : 'Начать')+'</button>' };
+    return { aria: ex.title, body, foot: '<button class="next" data-act="begin" data-id="'+esc(ex.id)+'">'+(ex.flow ? (ex.flow==='morning'?'Открыть утро':'Открыть вечер') : 'Начать')+'</button>' };
   }
   if (s.mode === 'virtue'){
     const v = VMAP[s.id], p = practice(state.vWindow);
@@ -3685,14 +3718,14 @@ function sheetBody(s){
       + '<p class="s-h">Как учили древние</p><p class="s-drop">'+esc(v.ancient)+'</p>'
       + '<p class="s-h">Сегодня</p><p class="s-p">'+esc(v.modern)+'</p>'
       + '<p class="s-h">Составляющие, практика за '+(state.vWindow ? '30 дней' : 'все время')+'</p>' + miniRadar(v, p)
-      + '<div>'+v.sub.map(sb => '<button class="doc-row" data-act="subvirtue" data-id="'+sb.id+'"><span><span class="doc-title">'+esc(sb.name)+'</span><span class="doc-short">'+esc(sb.modern)+'</span></span><span class="doc-term">'+esc(sb.gr)+'</span></button>').join('')+'</div>'
+      + '<div>'+v.sub.map(sb => '<button class="doc-row" data-act="subvirtue" data-id="'+esc(sb.id)+'"><span><span class="doc-title">'+esc(sb.name)+'</span><span class="doc-short">'+esc(sb.modern)+'</span></span><span class="doc-term">'+esc(sb.gr)+'</span></button>').join('')+'</div>'
       + '<p class="s-h">Упражнения, которые ее развивают</p><div>'+exs.map(exRow).join('')+'</div>';
     return { aria: v.name, body };
   }
   if (s.mode === 'subvirtue'){
     const sb = SUBMAP[s.id], v = VMAP[SUB2V[s.id]], p = practice(state.vWindow);
     const exs = exercisesFor([sb.id]);
-    const body = '<p class="kicker">Составляющая: <button class="tx-'+v.id+'" data-act="virtue" data-id="'+v.id+'" style="text-decoration:underline;text-underline-offset:3px">'+esc(v.name.toLowerCase())+'</button></p>'
+    const body = '<p class="kicker">Составляющая: <button class="tx-'+v.id+'" data-act="virtue" data-id="'+esc(v.id)+'" style="text-decoration:underline;text-underline-offset:3px">'+esc(v.name.toLowerCase())+'</button></p>'
       + '<h1 class="s-title">'+esc(sb.name)+'</h1><p class="s-en">'+esc(sb.gr)+'</p>'
       + '<div class="s-meta"><span><span class="n">'+fmtPts(p.sub[sb.id])+'</span>'+plural(Math.round(p.sub[sb.id]),'очко','очка','очков')+' практики за '+(state.vWindow ? '30 дней' : 'все время')+'</span></div>'
       + '<p class="s-h">У древних</p><p class="s-drop">'+esc(sb.def)+'</p>'
@@ -3722,7 +3755,7 @@ function sheetBody(s){
   if (s.mode === 'rating'){
     const body = '<p class="kicker">Самооценка</p><h1 class="s-title">Как я сейчас</h1>'
       + '<p class="s-idea">Честно, без скромности и без бравады. Это вторая линия на паутине: сравнить, что тренирую и как себя вижу. Раз в неделю или две достаточно.</p>'
-      + VIRT.map(v => '<div class="slider-row"><div class="slider-top"><b><span class="sw bg-'+v.id+'"></span><label for="rt-'+v.id+'">'+esc(v.name)+'</label></b><output id="out-'+v.id+'">'+s.values[v.id]+'</output></div><small>'+esc(v.modern)+'</small><input type="range" min="0" max="10" step="1" id="rt-'+v.id+'" data-rate="'+v.id+'" value="'+s.values[v.id]+'"></div>').join('');
+      + VIRT.map(v => '<div class="slider-row"><div class="slider-top"><b><span class="sw bg-'+v.id+'"></span><label for="rt-'+v.id+'">'+esc(v.name)+'</label></b><output id="out-'+v.id+'">'+s.values[v.id]+'</output></div><small>'+esc(v.modern)+'</small><input type="range" min="0" max="10" step="1" id="rt-'+v.id+'" data-rate="'+esc(v.id)+'" value="'+s.values[v.id]+'"></div>').join('');
     return { aria: 'Самооценка', body, foot: '<button class="next" data-act="saverate">Сохранить оценку</button>' };
   }
   return { aria:'', body:'' };
@@ -3796,6 +3829,7 @@ async function saveRating(){
 function autosize(el){ el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; }
 let toastTimer = null;
 function toast(msg){
+  if (Date.now() - lsFailAt < 1500) msg = LS_FULL_MSG;
   const t = document.getElementById('toast');
   t.innerHTML = '<div class="toast">'+esc(msg)+'</div>';
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.innerHTML = ''; }, 2600);
@@ -3817,7 +3851,7 @@ async function onAct(b){
   if (act === 'doctrine') return pushSheet({ mode:'doctrine', id, theme:'t-page' });
   if (act === 'rate'){
     const last = latestRating();
-    const values = {}; VIRT.forEach(v => { values[v.id] = last ? (last.ratings[v.id] ?? 5) : 5; });
+    const values = {}; VIRT.forEach(v => { const r = last ? Number(last.ratings[v.id] ?? 5) : 5; values[v.id] = isFinite(r) ? Math.min(10, Math.max(0, r)) : 5; });
     return pushSheet({ mode:'rating', theme:'t-page', values });
   }
   if (act === 'saverate') return saveRating();

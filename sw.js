@@ -1,36 +1,67 @@
 /* Портик: офлайн-кэш. При смене шрифтов, иконок или pdf.js подними версию. */
-const CACHE = 'portik-v28';
+const CACHE = 'portik-v29';
 const ASSETS = ['./', './index.html', './app.css', './app.js', './theme.js', './manifest.webmanifest', './w.html', './w.js', './w.json',
   './fonts/forum.woff2', './fonts/literata.woff2', './fonts/literata-italic.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   './vendor/pdf.min.mjs', './vendor/pdf.worker.min.mjs'];
+/* сколько ждем сеть, прежде чем открыть приложение из кэша: связь бывает «есть, но не отвечает» (метро, лифт) */
+const NET_WAIT = 3500;
+let slowUntil = 0;
 
 self.addEventListener('install', e => {
-  /* по одному файлу: если какого-то нет на сервере, остальное все равно закэшируется и новая версия встанет */
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(new Request(a, { cache: 'reload' })).catch(() => null)))).then(() => self.skipWaiting()));
+  /* по одному файлу: если какого-то нет на сервере, остальное все равно закэшируется и новая версия встанет.
+     Что не скачалось (плохая связь в момент обновления), берем из прежнего кэша: иначе после смены версии файл пропал бы из офлайна. */
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(a =>
+    c.add(new Request(a, { cache: 'reload' })).catch(() => caches.match(a).then(old => old ? c.put(a, old) : null).catch(() => null))
+  ))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  /* удаляем только свои старые кэши: на github.io у всех проектов один origin, чужие кэши трогать нельзя */
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('portik-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  if (url.search.includes('reset')) return;
+  if (/[?&]reset\b/.test(url.search)) return;
   if (url.pathname.includes('/books/')) return; /* книги не кэшируем, они читаются один раз */
+  if (req.headers.has('range')) return; /* частичные ответы в кэш не кладутся */
   const isStatic = /\/(fonts|icons|vendor)\//.test(url.pathname);
   if (!isStatic){
-    /* страница, код и данные: сначала сеть, чтобы index.html, app.js и app.css всегда были одной версии; без сети из кэша */
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
-      if (r.ok){ const copy = r.clone(); caches.open(CACHE).then(c => c.put(req.mode === 'navigate' ? './index.html' : req, copy)); }
+    /* Страница, код и данные: сначала сеть, чтобы index.html, app.js и app.css были одной версии; без сети из кэша.
+       У страниц ключ кэша без строки запроса и раздельный: приложение отдельно, мини-экраны w.html отдельно.
+       Раньше любая страница ложилась под ключ index.html, и после захода на w.html приложение без сети открывало мини-экран. */
+    const nav = req.mode === 'navigate';
+    let key = req;
+    if (nav){
+      if (/\/(index\.html)?$/.test(url.pathname)) key = './index.html';
+      else if (/\/w\.html$/.test(url.pathname)) key = './w.html';
+      else return; /* остальные страницы (README и прочее) идут мимо кэша */
+    }
+    const cached = () => caches.match(key);
+    const fromNet = fetch(req, { cache: 'no-cache' }).then(r => {
+      if (r.status === 200 && r.type === 'basic'){ const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(key, copy)).catch(() => {})); }
       return r;
-    }).catch(() => caches.match(req.mode === 'navigate' ? './index.html' : req).then(hit => hit || caches.match(req))));
+    });
+    e.waitUntil(fromNet.catch(() => {})); /* ответ, пришедший после ожидания, все равно обновит кэш */
+    const slow = Date.now() < slowUntil;
+    const wait = new Promise(res => setTimeout(() => res('wait'), slow ? 0 : NET_WAIT));
+    e.respondWith(Promise.race([fromNet.catch(() => null), wait]).then(r => {
+      if (r === 'wait'){
+        /* сеть не ответила вовремя: полминуты отдаем из кэша сразу, чтобы остальные файлы страницы не ждали по очереди */
+        if (!slow) slowUntil = Date.now() + 30000;
+        return cached().then(hit => hit || fromNet);
+      }
+      if (r && r.status < 500) return r;
+      /* сети нет или хостинг отвечает ошибкой сервера: из кэша, если он есть */
+      return cached().then(hit => hit || r || fromNet);
+    }));
     return;
   }
   /* шрифты, иконки, pdf.js: сначала кэш */
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
-    if (r.ok){ const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+    if (r.status === 200 && r.type === 'basic'){ const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {})); }
     return r;
   })));
 });

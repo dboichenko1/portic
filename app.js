@@ -16,7 +16,7 @@ const EX = [
   {id:'dichotomy', sv:['nounecheia','tharraleotes'], src:'classic', disc:[1], title:'Дихотомия контроля', who:'Эпиктет', ref:'Энхиридион 1', time:'5 мин',
    quote:{t:'Из всего существующего одно в нашей власти, другое нет. В нашей власти мнение, стремление, желание, уклонение: все, что есть наше собственное дело.', r:'Эпиктет, Энхиридион 1'},
    idea:'Все, что беспокоит, делится на две кучи: то, что зависит от моих суждений и поступков, и все остальное. Силы стоит тратить только на первую.',
-   steps:['Выпиши, что сейчас тревожит.','Раздели на «в моей власти» и «не в моей».','Про вторую кучу скажи себе: «это не мое дело».','Для первой выбери один конкретный шаг.'],
+   steps:['Выпиши, что сейчас тревожит.','Раздели на «в моей власти» и «не в моей».','Про вторую кучу скажи себе: «Это не мое дело».','Для первой выбери один конкретный шаг.'],
    prompts:['Что тревожит прямо сейчас?','Что из этого зависит от меня?','Что отпускаю как не зависящее от меня?','Мой шаг:']},
   {id:'opinions', sv:['nounecheia','euboulia'], src:'classic', disc:[3], title:'Не вещи, а мнения о вещах', who:'Эпиктет', ref:'Энхиридион 5', time:'3 мин',
    quote:{t:'Людей тревожат не сами вещи, а мнения о вещах.', r:'Эпиктет, Энхиридион 5'},
@@ -92,7 +92,7 @@ const EX = [
 
   {id:'fides', sv:['eusynallaxia','karteria'], src:'classic', disc:[2], title:'Держать слово', who:'Цицерон', ref:'Об обязанностях I.23', time:'весь день',
    quote:{t:'Основа справедливости это верность: постоянство и правдивость в словах и договоренностях.', r:'Цицерон, Об обязанностях I.23'},
-   idea:'Здесь Цицерон следует за стоиком Панецием. Справедливость начинается с простого: делать то, что обещал, и не обещать того, что не сделаешь.',
+   idea:'Здесь Цицерон следует за стоиком Панетием. Справедливость начинается с простого: делать то, что обещал, и не обещать того, что не сделаешь.',
    steps:['Вспомни, что ты кому обещал на этой неделе.','Отметь, что под угрозой срыва.','Сделай или честно предупреди заранее.','Сегодня не давай обещаний на автомате.'],
    prompts:['Мои открытые обещания:','Что сделаю или кого предупрежу:']},
 
@@ -100,7 +100,7 @@ const EX = [
   {id:'p-impressions', sv:['nounecheia','anchinoia'], src:'pigliucci', disc:[3], title:'Проверяй впечатления', en:'Examine your impressions', who:'Пильюччи, How to Be a Stoic', ref:'из Энхиридиона 1.5', time:'2 мин',
    quote:{t:'Ты только впечатление, а вовсе не то, чем кажешься.', r:'Эпиктет, Энхиридион 1.5'},
    idea:'Первый толчок эмоции приходит сам, а согласие с ним даю я. Пильюччи ставит это упражнение первым: на нем держатся остальные.',
-   steps:['Поймай сильную реакцию: обиду, страх, жадность.','Скажи ей: «ты только впечатление».','Отдели факт от оценки.','Спроси: это о том, что в моей власти?'],
+   steps:['Поймай сильную реакцию: обиду, страх, жадность.','Скажи ей: «Ты только впечатление».','Отдели факт от оценки.','Спроси: это о том, что в моей власти?'],
    prompts:['Самое сильное впечатление сегодня:','Факт:','Оценка, которую я добавил:']},
   {id:'p-impermanence', sv:['enkrateia','eusebeia'], src:'pigliucci', disc:[1], title:'Помни о непостоянстве', en:'Remind yourself of the impermanence of things', who:'Пильюччи, How to Be a Stoic', ref:'из Энхиридиона 3', time:'2 мин',
    quote:{t:'Если любишь кувшин, говори: я люблю кувшин. Разобьется, и ты не будешь потрясен.', r:'Эпиктет, Энхиридион 3'},
@@ -139,7 +139,7 @@ const EX = [
    prompts:['С кем я провожу больше всего времени?','Как эти люди на меня влияют?']},
   {id:'p-humor', sv:['megalopsychia','eupsychia'], src:'pigliucci', disc:[2], title:'Отвечай на оскорбления юмором', en:'Respond to insults with humor', who:'Пильюччи, How to Be a Stoic', ref:'из Энхиридиона 33', time:'2 мин',
    quote:{t:'Скажут тебе, что кто-то о тебе дурно говорит, не оправдывайся, а ответь: он не знал других моих пороков, иначе назвал бы и их.', r:'Эпиктет, Энхиридион 33'},
-   idea:'Оскорбление ранит только если с ним согласиться. Юмор показывает, что оно не попало.',
+   idea:'Оскорбление ранит, только если с ним согласиться. Юмор показывает, что оно не попало.',
    steps:['Вспомни, что тебя задело.','Проверь: в этом есть правда? Тогда это полезная информация.','Если нет, придумай легкий, самоироничный ответ.'],
    prompts:['Что меня задело?','Как можно было ответить с юмором?']},
   {id:'p-self', sv:['aidemosyne','kosmiotes'], src:'pigliucci', disc:[2], title:'Меньше о себе', en:'Don’t speak too much about yourself', who:'Пильюччи, How to Be a Stoic', ref:'из Энхиридиона 33', time:'весь день',
@@ -341,7 +341,7 @@ const DOCTRINES = [
    who:'Беккер сохраняет тезис почти без изменений: добродетель одна, она единственное благо, все прочее лишь ранжируется ради нее, и ее достаточно для счастья.',
    ex:['physical-def','p-impermanence','discomfort']},
   {id:'passions', title:'Страсти и апатейя', term:'πάθη', short:'Эмоции растут из оценок, их можно переучить',
-   ancient:'Страсти (страх, гнев, вожделение, неумеренное удовольствие) это ложные суждения о благе и зле. Мудрец свободен от страстей, но у него есть «благие чувства»: радость, осторожность, доброжелательность. Первые непроизвольные толчки бывают у всех, страстью они становятся, когда мы с ними соглашаемся.',
+   ancient:'Страсти (страх, гнев, вожделение, неумеренное удовольствие) это ложные суждения о благе и зле. Мудрец свободен от страстей, но у него есть «благие чувства»: радость, осторожность, разумное желание. Первые непроизвольные толчки бывают у всех, страстью они становятся, когда мы с ними соглашаемся.',
    quote:{t:'Первое движение души не зависит от нас. Второе, когда мы с ним соглашаемся, уже наше.', r:'Сенека, О гневе II.4'},
    drop:'Идеал бесчувствия. Беккер прямо отвергает образ стоика как холодного и эмоционально отстраненного человека.',
    modern:'В эмоции есть оценка ситуации, и, меняя оценку, меняешь эмоцию. Быстрая реакция действительно автоматична, а что с ней делать дальше, уже наш выбор. Цель не подавлять чувства, а не давать ложным оценкам управлять поступками. Радость, любовь и интерес остаются.',
@@ -782,7 +782,7 @@ function timeBody(s){
   if (sessToday.length) h += '<p class="s-h">Таймер сегодня</p><div>' + sessToday.map(x => { const sk = T.sinks.find(k => k.id === x.sink); return '<div class="sess"><span>' + esc(sk ? sk.name : 'Удаленный') + '</span><span class="st">' + fmtTime(x.start) + ' до ' + fmtTime(x.end) + ', ' + fmtMin((x.end - x.start) / 60000) + '</span><button class="sd" data-act="tsessdel" data-id="' + x.id + '" aria-label="Удалить отметку">×</button></div>'; }).join('') + '</div>';
   const sug = SINK_SUGGEST.filter(n => !T.sinks.some(x => x.name.toLowerCase() === n.toLowerCase()));
   h += '<div class="chips wrap" style="margin-top:14px">' + sug.map(n => '<button class="chip" data-act="sinksug" data-id="' + esc(n) + '">+ ' + esc(n) + '</button>').join('') + '</div>'
-    + '<div class="sink-add"><label class="sr" for="sink-name">Свой пожиратель времени</label><input id="sink-name" placeholder="Свой вариант" maxlength="40" autocomplete="off"><button class="btn primary small" data-act="sinkadd">Добавить</button></div>';
+    + '<div class="sink-add"><label class="sr" for="sink-name">Свой пожиратель времени</label><input id="sink-name" placeholder="Свой вариант" maxlength="40" autocomplete="off" enterkeyhint="done"><button class="btn primary small" data-act="sinkadd">Добавить</button></div>';
   if (T.sinks.length && st.W > 0){
     h += '<p class="t-verdict">' + (st.hasBirth ? 'Если ничего не менять, до ' + T.lifeYears + ' на это уйдет ' + yearsWord(st.lostYears) + ' бодрствующей жизни.' : 'На это уходит ' + fmtMin(st.W) + ' в день.') + '</p>'
       + '<div class="tstats"><div><b>' + fmtMin(st.W) + '</b><span>в день, ' + fmtDec(st.share * 100) + '% бодрствования</span></div>'
@@ -1298,15 +1298,15 @@ function dictBody(s){
   let h = '<p class="kicker">Чтение</p><h1 class="s-title">Словарь</h1><p class="s-en">' + state.dict.length + ' ' + plural(state.dict.length, 'слово', 'слова', 'слов') + '</p>';
   if (state.dict.length){
     h += '<div class="drow" style="margin:4px 0 12px"><button class="btn primary small" data-act="dictquizlet">Скопировать для Quizlet</button><button class="btn ghost small" data-act="dictcsv">Скачать CSV</button></div>'
-      + '<label class="sr" for="dsearch">Поиск по словарю</label><input id="dsearch" class="dsearch" placeholder="Поиск" value="' + esc(s.q || '') + '" autocomplete="off">';
+      + '<label class="sr" for="dsearch">Поиск по словарю</label><input id="dsearch" class="dsearch" placeholder="Поиск" value="' + esc(s.q || '') + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">';
   } else h += '<p class="s-hint">Пока пусто.</p>';
   h += '<div id="dlist">' + list.map(w => {
     const open = s.open === w.id;
     let it = '<div class="dword"><button class="dword-head" data-act="dword" data-id="' + w.id + '" aria-expanded="' + open + '"><span class="dword-t">' + esc(w.term) + '</span>' + (w.phon ? '<span class="dword-ph">' + esc(w.phon) + '</span>' : '') + (w.tr ? '<span class="dword-tr">' + esc(w.tr) + '</span>' : '') + (w.ctx && !open ? '<span class="dword-cx">' + esc(w.ctx) + '</span>' : '') + '</button>';
     if (open){
       it += '<div class="dword-body">'
-        + '<label class="dfield" for="dw-term">Слово или фраза</label><input id="dw-term" class="dinput" value="' + esc(w.term) + '">'
-        + '<label class="dfield" for="dw-tr">Перевод</label><input id="dw-tr" class="dinput" value="' + esc(w.tr || '') + '">'
+        + '<label class="dfield" for="dw-term">Слово или фраза</label><input id="dw-term" class="dinput" value="' + esc(w.term) + '" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">'
+        + '<label class="dfield" for="dw-tr">Перевод</label><input id="dw-tr" class="dinput" value="' + esc(w.tr || '') + '" autocapitalize="off" enterkeyhint="done">'
         + (w.def ? '<p class="dfield">Значение</p><p class="s-p" style="font-size:15px">' + esc(w.def) + '</p>' : '')
         + (w.ctx ? '<p class="dfield">Контекст</p><p class="dword-cx" style="margin:0">' + esc(w.ctx) + '</p>' : '')
         + (w.bookTitle ? '<p class="dfield">' + esc(w.bookTitle) + ', ' + esc(fmtDay(dayKey(new Date(w.addedAt))).toLowerCase()) + '</p>' : '')
@@ -1340,7 +1340,7 @@ function readerTheme(){
 function applyReaderPrefs(){
   const el = $reader.querySelector('.reader'); if (!el) return;
   const P = state.rprefs;
-  el.className = 'reader rt-' + readerTheme() + (state.reader && !state.reader.bars ? ' bars-off' : '') + (state.reader && state.reader.split ? ' split' : '') + (state.reader && state.reader.flip ? ' flip' : '');
+  el.className = 'reader rt-' + readerTheme() + (state.reader && !state.reader.bars ? ' bars-off' : '') + (state.reader && state.reader.split ? ' split' : '') + (state.reader && state.reader.flip ? ' flip' : '') + (state.reader && state.reader.entering ? ' enter' : '');
   el.style.setProperty('--r-size', P.size + 'px');
   el.style.setProperty('--r-lh', String(P.lh));
   el.style.setProperty('--r-pad', (R_PAD[P.margin] || 24) + 'px');
@@ -1354,16 +1354,31 @@ async function openBook(id){
   try { book = await IDB.get(id); } catch(e){}
   if (!book){ toast('Файл книги не найден на этом устройстве. Загрузи его заново'); return; }
   meta.openedAt = Date.now(); saveBooks();
-  state.reader = { id, book, ch: Math.min(meta.pos.ch || 0, book.chapters.length - 1), bars: true, panel: null, split: false, flip: false, pairBook: null };
+  const R = state.reader = { id, book, ch: Math.min(meta.pos.ch || 0, book.chapters.length - 1), bars: true, panel: null, split: false, flip: false, pairBook: null, entering: animOk() };
   document.body.style.overflow = 'hidden';
-  if (pairOf(id) && state.rprefs.split){ await ensurePairBook(state.reader); if (state.reader.pairBook) state.reader.split = true; }
+  if (pairOf(id) && state.rprefs.split){ await ensurePairBook(R); if (state.reader !== R) return; if (R.pairBook) R.split = true; }
   renderReader(meta.pos.frac || 0);
+  if (R.entering){ const el = $reader.firstElementChild; const done = () => { if (R.entering){ R.entering = false; if (state.reader === R) applyReaderPrefs(); } }; if (el) el.addEventListener('animationend', ev => { if (ev.target === el) done(); }); setTimeout(done, 700); }
+  navSoon();
 }
 function closeReader(){
   saveReaderPos();
   clearHighlight('rword'); clearHighlight('rsaved');
-  state.reader = null; $reader.innerHTML = ''; document.body.style.overflow = '';
+  const el = $reader.firstElementChild;
+  state.reader = null;
+  if (el && animOk()){
+    /* читалка уезжает вправо отдельным слоем, под ней уже обычный экран */
+    const tops = [...el.querySelectorAll('.rpane')].map(x => x.scrollTop);
+    el.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); el.querySelectorAll('[data-act]').forEach(n => n.removeAttribute('data-act'));
+    el.setAttribute('aria-hidden', 'true'); try { el.inert = true; } catch (e) {}
+    el.classList.remove('enter'); $over.appendChild(el);
+    el.querySelectorAll('.rpane').forEach((x, i) => { x.scrollTop = tops[i] || 0; });
+    el.classList.add('leave');
+    const done = () => el.remove(); el.addEventListener('animationend', ev => { if (ev.target === el) done(); }); setTimeout(done, 600);
+  }
+  $reader.innerHTML = ''; document.body.style.overflow = state.sheet ? 'hidden' : '';
   renderMain();
+  navSoon();
 }
 function rIcon(name){
   if (name === 'toc') return '<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 6h11M7 11h11M7 16h11" stroke-linecap="round"/><circle cx="3.6" cy="6" r="1"/><circle cx="3.6" cy="11" r="1"/><circle cx="3.6" cy="16" r="1"/></svg>';
@@ -1559,7 +1574,7 @@ function renderRPanel(){
     const enc = encodeURIComponent(P.term);
     inner = '<div class="rp-head"><div><div class="rp-title" lang="en">' + esc(P.term) + '</div>' + (info && info.phon ? '<div class="rp-ph">' + esc(info.phon) + '</div>' : '') + '</div><button class="rp-x" data-act="rpclose" aria-label="Закрыть">×</button></div>'
       + (P.loading ? '<p class="rp-def" style="color:var(--r-muted)">Ищу значение и перевод…</p>' : (info && info.defs.length ? info.defs.map(d => '<p class="rp-def" lang="en">' + (d.pos ? '<i>' + esc(d.pos) + '</i> ' : '') + esc(d.d) + '</p>').join('') : '<p class="rp-def" style="color:var(--r-muted)">Значение не нашлось, можно открыть словари ниже.</p>'))
-      + '<p class="rp-k"><label for="rp-tr">Перевод</label></p><input id="rp-tr" class="rp-in" value="' + esc(P.tr || '') + '" placeholder="Впиши свой перевод" autocomplete="off">'
+      + '<p class="rp-k"><label for="rp-tr">Перевод</label></p><input id="rp-tr" class="rp-in" value="' + esc(P.tr || '') + '" placeholder="Впиши свой перевод" autocomplete="off" autocapitalize="off" enterkeyhint="done">'
       + (P.ctx ? '<p class="rp-k">Контекст</p><p class="rp-cx" lang="en">' + esc(P.ctx) + '</p>' : '')
       + '<div class="rp-row"><button class="rp-btn main" data-act="rpsave">' + (P.existing ? 'Обновить в словаре' : 'В словарь') + '</button>' + (P.existing ? '<button class="rp-btn" data-act="rpremove">Убрать</button>' : '') + '</div>'
       + '<div class="rp-row"><a class="rp-link" target="_blank" rel="noopener noreferrer" href="https://www.multitran.com/m.exe?s=' + enc + '&l1=1&l2=2">Multitran</a><a class="rp-link" target="_blank" rel="noopener noreferrer" href="https://dictionary.cambridge.org/dictionary/english-russian/' + enc + '">Cambridge</a><a class="rp-link" target="_blank" rel="noopener noreferrer" href="https://context.reverso.net/translation/english-russian/' + enc + '">Reverso</a><a class="rp-link" target="_blank" rel="noopener noreferrer" href="https://translate.google.com/?sl=en&tl=ru&text=' + enc + '">Google</a></div>';
@@ -1585,12 +1600,14 @@ function renderRPanel(){
       + R.book.chapters.map((c, i) => '<button data-act="rgoto" data-id="' + i + '" aria-current="' + (i === R.ch) + '">' + esc(c.title) + '</button>').join('') + '</div>';
   }
   box.innerHTML = '<div class="rshade" data-act="rpclose"></div><div class="rpanel" role="dialog" aria-label="' + (P.type === 'word' ? 'Слово' : P.type === 'toc' ? 'Оглавление' : 'Настройки текста') + '"><div class="rpanel-in">' + inner + '</div></div>';
+  navSoon();
   if (P.type === 'toc'){ const cur = box.querySelector('[aria-current="true"]'); if (cur) cur.scrollIntoView({ block:'center' }); }
 }
 function closeRPanel(){
   const R = state.reader; if (!R) return;
   R.panel = null; clearHighlight('rword');
   const box = document.getElementById('rpanel'); if (box) box.innerHTML = '';
+  navSoon();
 }
 function saveWordFromPanel(){
   const R = state.reader, P = R && R.panel; if (!P) return;
@@ -1950,8 +1967,8 @@ function expMoneyBlock(e){
   return '<p class="s-h">Экономия</p><div class="money">'
     + '<p class="money-sum" id="exp-saved">' + esc(expSavedText(e)) + '</p><p class="exp-sub" id="exp-saved-sub">' + esc(expSavedSub(e)) + '</p>'
     + '<div id="exp-chart">' + moneyChart(e) + '</div>'
-    + '<div class="money-row"><div class="field-col"><label for="exp-price">Цена одного раза, ' + esc(cur) + '</label><input id="exp-price" inputmode="decimal" placeholder="например, 1500" value="' + esc(m.price ? String(m.price) : '') + '"></div>'
-    + '<div class="field-col"><label for="exp-n">Сколько раз</label><input id="exp-n" inputmode="decimal" placeholder="1" value="' + esc(m.n ? String(m.n) : '') + '"></div></div>'
+    + '<div class="money-row"><div class="field-col"><label for="exp-price">Цена одного раза, ' + esc(cur) + '</label><input id="exp-price" inputmode="decimal" enterkeyhint="done" placeholder="например, 1500" value="' + esc(m.price ? String(m.price) : '') + '"></div>'
+    + '<div class="field-col"><label for="exp-n">Сколько раз</label><input id="exp-n" inputmode="decimal" enterkeyhint="done" placeholder="1" value="' + esc(m.n ? String(m.n) : '') + '"></div></div>'
     + '<div class="chips wrap"><button class="chip" data-act="expper" data-id="day" aria-pressed="' + (per === 'day') + '">в день</button><button class="chip" data-act="expper" data-id="week" aria-pressed="' + (per === 'week') + '">в неделю</button>'
     + EXP_CURS.map(c => '<button class="chip" data-act="expcur" data-id="' + c + '" aria-pressed="' + (c === cur) + '">' + c + '</button>').join('') + '</div></div>';
 }
@@ -1984,7 +2001,7 @@ function healthBlock(e){
         const p = st === 'now' ? Math.round((ms - h.from) / (h.to - h.from) * 100) : 0;
         return '<li class="' + st + '"><span class="ht">' + h.t + '</span><span class="hd">' + esc(h.d) + (st === 'now' ? '<span class="exp-bar"><i style="width:' + p + '%"></i></span>' : '') + '</span></li>';
       }).join('') + '</ol>'
-    + '<p class="hsrc">Сроки ВОЗ для отказа от курения: <a href="https://www.who.int/news-room/questions-and-answers/item/tobacco-health-benefits-of-smoking-cessation" target="_blank" rel="noopener">who.int</a>. Отдельно про кальян ВОЗ не пишет; по данным CDC, дым кальяна не менее токсичен, чем сигаретный, а угарного газа за сеанс почти в 9 раз больше, чем от одной сигареты: <a href="https://www.cdc.gov/tobacco/other-tobacco-products/hookahs.html" target="_blank" rel="noopener">cdc.gov</a>.</p>'
+    + '<p class="hsrc">Сроки ВОЗ для отказа от курения: <a href="https://www.who.int/news-room/questions-and-answers/item/tobacco-health-benefits-of-smoking-cessation" target="_blank" rel="noopener">who.int</a>. На этой странице ВОЗ про кальян отдельно не пишет; по данным CDC, дым кальяна не менее токсичен, чем сигаретный, а угарного газа за сеанс почти в 9 раз больше, чем от одной сигареты: <a href="https://www.cdc.gov/tobacco/other-tobacco-products/hookahs.html" target="_blank" rel="noopener">cdc.gov</a>.</p>'
     + '</div>';
 }
 /* График экономии: накоплено от старта до сегодня (сплошная), прогноз до следующего рубежа без срывов (пунктир). */
@@ -2204,7 +2221,7 @@ function expNewBody(s){
   return '<p class="kicker">Эксперимент</p><h1 class="s-title">Что проверяем?</h1>'
     + '<p class="s-hint">Эпиктет называл это упражнением: сначала в малом, потом в большом.</p>'
     + '<div class="presets">' + EXP_PRESETS.map(p => '<button class="chip" data-act="exppreset" data-id="' + esc(p.title) + '|' + p.type + '">' + esc(p.title) + '</button>').join('') + '</div>'
-    + '<div class="field-col"><label for="exp-title">Название</label><input id="exp-title" value="' + esc(s.title || '') + '" placeholder="Например, без сладкого" maxlength="60"></div>'
+    + '<div class="field-col"><label for="exp-title">Название</label><input id="exp-title" value="' + esc(s.title || '') + '" placeholder="Например, без сладкого" maxlength="60" enterkeyhint="done"></div>'
     + '<div class="field-col"><label>Тип</label><div class="tiny-seg"><button data-act="exptype" data-id="avoid" aria-pressed="' + (s.type !== 'do') + '">Отказ</button><button data-act="exptype" data-id="do" aria-pressed="' + (s.type === 'do') + '">Делать каждый день</button></div></div>'
     + '<div class="field-col"><label>Цель, дней</label><div class="chips wrap">' + EXP_TARGETS.map(t => '<button class="chip" data-act="exptarget" data-id="' + t + '" aria-pressed="' + (s.target === t) + '">' + t + '</button>').join('') + '<button class="chip" data-act="exptarget" data-id="0" aria-pressed="' + (!s.target) + '">Без срока</button></div></div>'
     + '<div class="field-col"><label>Фигурка</label>' + figPicker(expFig({ fig: s.fig, title: s.title, type: s.type }).id) + '</div>'
@@ -2608,7 +2625,7 @@ const HARBORS = [
     disagree:['Необходимость без разума и Логоса','Через Эпикура это ветвь соперников'], ex:['time','p-impermanence'] },
   { id:'empedocles', name:'Эмпедокл и Анаксагор', short:'Эмпедокл', era:'V в. до н.э.', island:'presoc', rel:'root', x:194, y:282,
     who:'Эмпедокл из Акраганта, Анаксагор из Клазомен, учитель Перикла',
-    summary:'Эмпедокл дал миру четыре корня, которые стоики взяли как элементы, Анаксагор поставил над миром Ум. Узнав о смерти сына, Анаксагор сказал: «я знал, что родил смертного».',
+    summary:'Эмпедокл дал миру четыре корня, которые стоики взяли как элементы, Анаксагор поставил над миром Ум. Узнав о смерти сына, Анаксагор сказал: «Я знал, что родил смертного».',
     theses:['Четыре корня всего: огонь, воздух, вода, земля','Любовь соединяет, Вражда разделяет, и мир дышит их чередованием','Анаксагор: Ум все упорядочил и всем правит','Во всем есть часть всего','Солнце раскаленный камень, за это Анаксагора судили','Эмпедокл: души переселяются, не убивай живое'],
     terms:[['Ризомата','четыре корня, элементы'],['Филия и Нейкос','Любовь и Вражда'],['Нус','Ум как начало порядка'],['Гомеомерии','частицы, в которых есть часть всего']],
     texts:['Фрагменты у Дильса и Кранца','Платон, «Федон», о Нусе Анаксагора','Цицерон, «Тускуланские беседы» III, анекдот о сыне'],
@@ -2651,7 +2668,7 @@ const HARBORS = [
     quote:{t:'Не делай другим того, чего не желаешь себе.', r:'Лунь юй 15.24'},
     agree:['Обязанности измеряются отношениями','Человек становится лучше ежедневным упражнением','Верность слову и ритуал как тренировка характера'],
     disagree:['Опора на традицию и обряд, а не на разум и природу','Мало о внутренней свободе и контроле над впечатлениями'], ex:['roles','fides'] },
-  { id:'gita', name:'Бхагавадгита', short:'Гита', era:'около II в. до н.э.', island:'east', rel:'kin', x:304, y:298,
+  { id:'gita', name:'Бхагавадгита', short:'Гита', era:'около II в. до н.э.', island:'east', rel:'kin', x:304, y:172,
     who:'Диалог Кришны и Арджуны внутри «Махабхараты»; толкователи Шанкара, Рамануджа, Ганди',
     summary:'Воин Арджуна отказывается сражаться с родней, и Кришна учит его действовать без привязки к плодам. Индийская дихотомия контроля.',
     theses:['У тебя есть право на действие, но не на его плоды','Исполняй свой долг, дхарму, даже когда это трудно','Будь равным в успехе и неудаче, в жаре и холоде','Владей чувствами и умом, как возница лошадьми','Три пути: действие, знание, преданность','Атман, подлинное «я», нельзя разрушить'],
@@ -2743,7 +2760,7 @@ const HARBORS = [
     disagree:['Стоик счастлив уже добродетелью, Кант отвечает: нет, счастья еще надо быть достойным','Закон разума вместо природы как мерки'], ex:['fides','p-virtue-now'] },
   { id:'utilitarianism', name:'Утилитаризм', short:'Милль', era:'XIX в.', island:'modern', rel:'rival', x:322, y:774,
     who:'Иеремия Бентам, Джон Стюарт Милль, Генри Сиджвик; Питер Сингер в наше время',
-    summary:'Правильно то, что дает наибольшее счастье наибольшему числу. Этика последствий против этики характера. При этом космополитизм и расширение круга у них с стоиками общие.',
+    summary:'Правильно то, что дает наибольшее счастье наибольшему числу. Этика последствий против этики характера. При этом космополитизм и расширение круга у них со стоиками общие.',
     theses:['Поступок хорош по последствиям, а не по мотиву','Каждый считается за одного, никто больше чем за одного','Милль: удовольствия различаются качеством, лучше недовольный Сократ, чем довольный глупец','Бентам: счастье можно считать, как в калькуляторе','Сингер: круг морали должен включать животных и дальних людей'],
     terms:[['Утилита','польза, счастье как мера'],['Консеквенциализм','оценка по последствиям'],['Беспристрастность','равный счет для всех'],['Расширяющийся круг','рост морального сообщества']],
     texts:['Бентам, «Введение в основания нравственности и законодательства»','Милль, «Утилитаризм»','Сингер, «Расширяющийся круг», «Освобождение животных»'],
@@ -2769,7 +2786,7 @@ const HARBORS = [
     agree:['Добровольная простота это добровольный дискомфорт','Независимость от мнения толпы','Природа как учитель'],
     disagree:['Романтический индивидуализм против обязанностей и ролей','Мистика сверхдуши'], ex:['discomfort','p-company'] },
   { id:'kierkegaard', name:'Кьеркегор', short:'Кьеркегор', era:'XIX в.', island:'exist', rel:'kin', x:48, y:932,
-    who:'Сёрен Кьеркегор',
+    who:'Серен Кьеркегор',
     summary:'Отец экзистенциализма. Единичный человек перед выбором, тревога как головокружение свободы, прыжок веры.',
     theses:['Три стадии жизни: эстетическая, этическая, религиозная','Или-или: выбор делает человека','Тревога это головокружение свободы','Отчаяние это болезнь к смерти, и большинство не знает, что больно','Истина субъективна: важно, как ты живешь с ней','Прыжок веры там, где разум кончается','Единичный против толпы'],
     terms:[['Angst','тревога без предмета'],['Отчаяние','разлад с самим собой'],['Прыжок веры','выбор без гарантий'],['Единичный','человек перед Богом, а не в толпе'],['Повторение','возвращение к себе на новом уровне']],
@@ -2844,10 +2861,10 @@ const HARBORS = [
     who:'Альберт Эллис, Аарон Бек; Стивен Хейс и ACT; Дональд Робертсон',
     summary:'Эллис и Бек прямо признавали: их метод вырос из Эпиктета. Людей тревожат не вещи, а мысли о вещах. Третья волна добавила принятие и внимательность.',
     theses:['Модель ABC: событие, убеждение, следствие. Эмоция идет из убеждения','Автоматические мысли и когнитивные искажения можно ловить и проверять','Поведенческие эксперименты проверяют убеждение делом','Экспозиция: страх уходит, когда идешь ему навстречу','ACT: принимай мысли, не сливайся с ними, действуй по ценностям','Дневник мыслей это вечерний разбор на новый лад'],
-    terms:[['ABC','активирующее событие, убеждение, следствие'],['Когнитивные искажения','систематические ошибки мышления'],['Реструктуризация','пересмотр убеждения'],['Экспозиция','постепенная встреча со страхом'],['Диффузия','разделение с мыслью в ACT'],['Ценности','направление вместо цели']],
+    terms:[['ABC','активирующее событие, убеждение, следствие'],['Когнитивные искажения','систематические ошибки мышления'],['Реструктуризация','пересмотр убеждения'],['Экспозиция','постепенная встреча со страхом'],['Дефузия','разделение с мыслью в ACT'],['Ценности','направление вместо цели']],
     texts:['Эллис, «Разум и эмоции в психотерапии»','Бек, «Когнитивная терапия депрессии»','Хейс, «Перезагрузи мозг»','Робертсон, «Философия когнитивно-поведенческой терапии»'],
     quote:{t:'Людей расстраивают не события, а их взгляд на события.', r:'Эпиктет в пересказе Эллиса'},
-    agree:['Эмоция следует за оценкой, измени оценку и изменится эмоция','Дневник мыслей это вечерний разбор','Поведенческие эксперименты как добровольный дискомфорт'],
+    agree:['Эмоция следует за оценкой, измени оценку, и изменится эмоция','Дневник мыслей это вечерний разбор','Поведенческие эксперименты как добровольный дискомфорт'],
     disagree:['Терапия чинит страдание, философия задает, как жить','Нет учения о добродетели и смысле'], ex:['opinions','h-judgments'] }
 ];
 const HMAP = Object.fromEntries(HARBORS.map(h => [h.id, h]));
@@ -2883,7 +2900,7 @@ function renderVoyage(){
     + '<g class="compass" transform="translate(322,1026)"><circle r="18"/><path d="M0 -16 L4 0 L0 16 L-4 0 Z"/><text y="-21" text-anchor="middle">С</text></g>'
     + '</svg>';
   const groups = ISLANDS.map(i => ({ i, list: HARBORS.filter(h => h.island === i.id) }));
-  return '<p class="sec-note">Ты на корабле, ' + (HARBORS.length - 1) + ' пристаней на семи островах. Тапни пристань, чтобы причалить: кто там жил, главные тезисы, понятия, что читать, где школа сходится со Стоей и где спорит, и что взять с собой в практику. За каждую новую пристань 3 XP.</p>'
+  return '<p class="sec-note">Ты на корабле, ' + (HARBORS.length - 1) + ' пристаней на восьми островах. Тапни пристань, чтобы причалить: кто там жил, главные тезисы, понятия, что читать, где школа сходится со Стоей и где спорит, и что взять с собой в практику. За каждую новую пристань 3 XP.</p>'
     + '<div class="sea-wrap">' + svg + '</div>'
     + '<div class="legend sea-legend"><span><i class="r-root"></i>истоки</span><span><i class="r-rival"></i>соперники</span><span><i class="r-kin"></i>родня по духу</span><span><i class="r-heir"></i>наследники</span></div>'
     + '<p class="fine">Посещено ' + v.visited.size + ' из ' + (HARBORS.length - 1) + '. Сейчас: ' + esc(cur.name) + '.</p>'
@@ -3089,6 +3106,125 @@ async function refreshBookQuotes(force){
 const $main = document.getElementById('main');
 const $tabs = document.getElementById('tabs');
 const $sheet = document.getElementById('sheet');
+
+/* ---------- как нативное приложение: стек экранов, жест «назад», клавиатура, отклик ---------- */
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/* слои для уходящих и накрытых листов и полоса с заголовком создаются здесь, чтобы старый index.html из кэша не ломал новый код */
+function layerEl(id, before){ let el = document.getElementById(id); if (!el){ el = document.createElement('div'); el.id = id; $sheet.parentNode.insertBefore(el, before); } return el; }
+/* накрытые листы лежат перед #sheet (ниже текущего), уходящие в конце body (выше него): так селекторы .sheet и .reader первым находят живой экран */
+const $under = layerEl('ghost-under', $sheet), $over = layerEl('ghost-over', null);
+const $nav = (() => { let el = document.getElementById('navbar'); if (!el){ el = document.createElement('button'); el.id = 'navbar'; el.className = 'navbar'; el.dataset.act = 'totop'; el.setAttribute('aria-label', 'Наверх'); el.tabIndex = -1; el.innerHTML = '<span></span>'; document.body.insertBefore(el, document.body.firstChild); } return el; })();
+const $navTitle = $nav.querySelector('span') || $nav;
+const NAV = { sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), depth: 0, busy: false, busyT: null, t: null, instant: false, scroll: {} };
+const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+/* без анимации: если человек просил меньше движения, и когда экран закрыл системный жест «назад» на айфоне (он уже показал свою анимацию) */
+const animOk = () => !NAV.instant && !reduceMotion();
+const viewKey = () => state.tab + ':' + (state.sub[state.tab] || '');
+function keepScroll(){ NAV.scroll[viewKey()] = window.scrollY || 0; }
+function scrollTop(){ try { window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, 0); } }
+function syncNav(){ document.documentElement.classList.toggle('nav-on', (window.scrollY || 0) > 46); }
+let navRaf = 0;
+window.addEventListener('scroll', () => { if (navRaf) return; navRaf = requestAnimationFrame(() => { navRaf = 0; syncNav(); }); }, { passive:true });
+/* scroll не всплывает, поэтому ловим на погружении: заголовок листа появляется в полосе, когда большой уехал вверх */
+document.addEventListener('scroll', ev => { const b = ev.target; if (b && b.classList && b.classList.contains('sheet-body') && b.parentNode && b.parentNode.parentNode === $sheet) b.parentNode.classList.toggle('scrolled', b.scrollTop > 64); }, { passive:true, capture:true });
+/* без слушателя touchstart Safari на айфоне не включает :active у кнопок */
+document.addEventListener('touchstart', () => {}, { passive:true });
+
+/* Тактильный отклик. У веб-страниц на айфоне нет Vibration API; переключатель <input switch> при нажатии дает системный щелчок (iOS 18+).
+   На остальных устройствах и версиях это пустая операция. */
+function haptic(){
+  if (!IOS) return;
+  try {
+    const lab = document.createElement('label'); lab.setAttribute('aria-hidden', 'true'); lab.style.display = 'none';
+    const inp = document.createElement('input'); inp.type = 'checkbox'; inp.setAttribute('switch', ''); lab.appendChild(inp);
+    document.head.appendChild(lab); lab.click(); document.head.removeChild(lab);
+  } catch (e) {}
+}
+
+/* История браузера повторяет стек экранов: каждый лист, шаг ритуала, читалка и ее панель это запись в истории.
+   Поэтому системный жест «назад» от края экрана на айфоне, кнопка «назад» на Android и в браузере закрывают верхний экран, а не уводят со страницы. */
+function navDepth(){
+  let n = 0;
+  state.stack.concat(state.sheet ? [state.sheet] : []).forEach(sh => { n += 1 + (sh.mode === 'session' ? (sh.i || 0) : 0); });
+  if (state.reader) n += 1 + (state.reader.panel ? 1 : 0);
+  return n;
+}
+function navSoon(){ clearTimeout(NAV.t); NAV.t = setTimeout(navSync, 0); }
+function navSync(){
+  if (NAV.busy) return;
+  const want = navDepth();
+  try {
+    while (NAV.depth < want){ const d = NAV.depth + 1; history.pushState({ pk: NAV.sid, d }, ''); NAV.depth = d; }
+    if (want < NAV.depth){
+      /* экран закрыли кнопкой: убираем его записи из истории и ждем popstate, прежде чем менять историю дальше */
+      const n = want - NAV.depth; NAV.depth = want; NAV.busy = true;
+      NAV.busyT = setTimeout(() => { NAV.busy = false; navSync(); }, 1000);
+      history.go(n);
+    }
+  } catch (e) { NAV.busy = false; }
+}
+function navBack(){
+  const R = state.reader;
+  if (R && R.panel) return closeRPanel();
+  if (R) return closeReader();
+  const sh = state.sheet; if (!sh) return;
+  if (sh.mode === 'session' && sh.i > 0){ sh.i--; sh.stepDir = 'back'; saveDraft(); return renderSheet(); }
+  closeSheet();
+}
+window.addEventListener('popstate', ev => {
+  const st = ev.state, to = st && st.pk === NAV.sid ? Math.max(0, Number(st.d) || 0) : 0;
+  if (NAV.busy){ NAV.busy = false; clearTimeout(NAV.busyT); NAV.depth = to; navSoon(); return; }
+  NAV.depth = to;
+  NAV.instant = IOS;
+  try { let guard = 60; while (navDepth() > to && guard-- > 0) navBack(); } finally { NAV.instant = false; }
+  navSoon(); /* если ушли «вперед» на запись закрытого экрана, navSync вернет историю к текущему стеку */
+});
+try { history.scrollRestoration = 'manual'; } catch (e) {}
+try { history.replaceState({ pk: NAV.sid, d: 0 }, ''); } catch (e) {}
+
+/* Клавиатура на айфоне не меняет размер страницы, а накрывает ее. По visualViewport узнаем высоту клавиатуры
+   и поднимаем низ листа, панели читалки и тост на эту высоту, чтобы поле и кнопка «Дальше» оставались видны. */
+(() => {
+  const vv = window.visualViewport; if (!vv) return;
+  let t = 0;
+  const upd = () => {
+    const a = document.activeElement, editing = !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(range|checkbox|radio|file|button)$/.test(a.type || ''));
+    const kb = editing && Math.abs((vv.scale || 1) - 1) < 0.01 ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    const open = kb > 100, root = document.documentElement;
+    root.style.setProperty('--kb', (open ? kb : 0) + 'px'); root.classList.toggle('kb-open', open);
+    if (open){ clearTimeout(t); t = setTimeout(() => { const el = document.activeElement; if (el && el.closest && el.closest('.sheet-body,.rpanel')){ try { el.scrollIntoView({ block:'nearest' }); } catch (e) {} } }, 80); }
+  };
+  vv.addEventListener('resize', upd); vv.addEventListener('scroll', upd);
+  document.addEventListener('focusout', () => setTimeout(upd, 60));
+})();
+
+/* Модальную карточку можно закрыть, потянув за верхнюю полосу вниз, как лист в iOS. */
+(() => {
+  let d = null;
+  const end = ev => {
+    if (!d) return; const x = d; d = null;
+    const el = x.el; el.classList.remove('dragging');
+    if (!x.moved) return;
+    /* после перетаскивания браузер пришлет click по кнопке под пальцем: гасим его */
+    const kill = e => { e.stopPropagation(); e.preventDefault(); }; document.addEventListener('click', kill, { capture:true, once:true }); setTimeout(() => document.removeEventListener('click', kill, true), 350);
+    const v = x.dy / Math.max(1, ev.timeStamp - x.t0);
+    if (ev.type !== 'pointercancel' && el.parentNode === $sheet && (x.dy > 120 || (x.dy > 40 && v > 0.55))){ closeSheet(); return; }
+    el.classList.add('settle'); el.style.transform = '';
+    setTimeout(() => el.classList.remove('settle'), 320);
+  };
+  document.addEventListener('pointerdown', ev => {
+    const top = ev.target.closest && ev.target.closest('.sheet.modal .sheet-top'); if (!top || !ev.isPrimary || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    const el = top.parentNode; if (!el || el.parentNode !== $sheet) return;
+    d = { el, y0: ev.clientY, t0: ev.timeStamp, dy: 0, moved: false, id: ev.pointerId };
+  });
+  document.addEventListener('pointermove', ev => {
+    if (!d || ev.pointerId !== d.id) return;
+    const dy = Math.max(0, ev.clientY - d.y0); d.dy = dy;
+    if (!d.moved){ if (dy < 8) return; d.moved = true; d.el.classList.remove('settle'); d.el.classList.add('dragging'); }
+    d.el.style.transform = 'translateY(' + dy + 'px)';
+  });
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+})();
 
 function renderTabs(){
   $tabs.innerHTML = TABS.map(t => '<button class="tab" data-act="tab" data-id="'+t.id+'"'+(state.tab===t.id?' aria-current="page"':'')+'>'+ICON[t.icon]+'<span>'+t.label+'</span><span class="tab-dot"></span></button>').join('');
@@ -3353,6 +3489,8 @@ function paintMainUnsafe(){
   $main.innerHTML = body;
   $main.querySelectorAll('textarea').forEach(autosize);
   if (state.tab === 'journal') fillStorageInfo();
+  $navTitle.textContent = tab.id === 'today' ? 'Портик' : tab.label;
+  if (renderMain.scrollY != null){ const y = renderMain.scrollY; renderMain.scrollY = null; window.scrollTo(0, y); syncNav(); }
 }
 
 /* ---------- sessions ---------- */
@@ -3389,10 +3527,16 @@ function exerciseSteps(ex){
 }
 
 function pushSheet(sh){
-  if (state.sheet){ if (state.sheet.mode === 'session') saveDraft(); state.stack.push(state.sheet); }
+  if (state.sheet){
+    if (state.sheet.mode === 'session') saveDraft();
+    const b = $sheet.querySelector('.sheet-body'); state.sheet.top = b ? b.scrollTop : 0;
+    state.stack.push(state.sheet);
+    sh.under = ghostSheet($under, false); /* прежний лист остается под новым, пока тот открыт */
+  }
   sh.entered = false;
   state.sheet = sh;
   renderSheet();
+  navSoon();
 }
 function startFlow(kind){
   const key = kind + ':' + today();
@@ -3418,13 +3562,44 @@ function clearDraft(){
   delete state.drafts[s.draftKey]; lsSet(LS_DRAFTS, state.drafts);
 }
 function closeAll(){
-  state.sheet = null; state.stack = []; $sheet.innerHTML = ''; document.body.style.overflow = '';
+  leaveSheet();
+  state.sheet = null; state.stack = []; $sheet.innerHTML = ''; $under.innerHTML = ''; document.body.style.overflow = state.reader ? 'hidden' : '';
+  navSoon();
 }
 function closeSheet(){
-  if (state.sheet && state.sheet.mode === 'session') saveDraft();
-  if (state.stack.length){ state.sheet = state.stack.pop(); state.sheet.entered = true; renderSheet(); return; }
+  const cur = state.sheet;
+  if (cur && cur.mode === 'session') saveDraft();
+  if (state.stack.length){
+    leaveSheet();
+    const prev = state.sheet = state.stack.pop(); prev.entered = true; renderSheet();
+    const b = $sheet.querySelector('.sheet-body'); if (b && prev.top){ b.scrollTop = prev.top; syncScrolled(); }
+    if (cur && cur.under) cur.under.remove();
+    navSoon(); return;
+  }
   closeAll();
 }
+/* Уходящий или накрытый лист живет отдельным слоем: #sheet всегда держит только текущий.
+   У копии сняты id и data-act, чтобы она не ловила нажатия и не подменяла поля текущего листа. */
+function ghostSheet(layer, leave){
+  if (!$sheet.firstElementChild) return null;
+  const g = document.createElement('div'); g.className = 'ghost'; g.setAttribute('aria-hidden', 'true'); try { g.inert = true; } catch (e) {}
+  const tops = [...$sheet.querySelectorAll('.sheet-body')].map(b => b.scrollTop);
+  while ($sheet.firstChild) g.appendChild($sheet.firstChild);
+  g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  g.querySelectorAll('[data-act]').forEach(n => n.removeAttribute('data-act'));
+  g.querySelectorAll('.enter').forEach(n => n.classList.remove('enter'));
+  layer.appendChild(g);
+  g.querySelectorAll('.sheet-body').forEach((b, i) => { b.scrollTop = tops[i] || 0; });
+  if (leave){
+    g.querySelectorAll('.sheet,.sheet-dim').forEach(n => n.classList.add('leave'));
+    const done = () => g.remove(); const sh = g.querySelector('.sheet');
+    if (sh) sh.addEventListener('animationend', ev => { if (ev.target === sh) done(); });
+    setTimeout(done, 600);
+  }
+  return g;
+}
+function leaveSheet(){ if (!$sheet.firstElementChild) return; if (animOk()) ghostSheet($over, true); else $sheet.innerHTML = ''; }
+function syncScrolled(){ const b = $sheet.querySelector('.sheet-body'), sh = $sheet.querySelector('.sheet'); if (b && sh) sh.classList.toggle('scrolled', b.scrollTop > 64); }
 
 function introBody(st){
   let h = '<p class="kicker">'+esc(st.kicker)+'</p><h1 class="s-title">'+esc(st.title)+'</h1>';
@@ -3468,12 +3643,21 @@ function stepBody(st, s){
   return '';
 }
 
+/* Два вида листов, как в iOS. Детали (упражнение, грань, учение, пристань, эксперимент, время, словарь) въезжают справа,
+   сверху шеврон и имя экрана, с которого пришли. Формы и ритуалы поднимаются снизу карточкой с «Закрыть». */
+const SHEET_MODAL = new Set(['session', 'note', 'expnew', 'rating', 'home']);
+const sheetKind = s => SHEET_MODAL.has(s.mode) ? 'modal' : 'push';
+const CHEVRON = '<svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>';
 function frame(s, aria, top, body, foot){
+  const kind = sheetKind(s), push = kind === 'push';
   const enter = s.entered ? '' : ' enter'; s.entered = true;
-  const closeLabel = state.stack.length ? 'Назад' : 'Закрыть';
-  return '<div class="sheet '+s.theme+enter+'" role="dialog" aria-modal="true" aria-label="'+esc(aria)+'">'
-    + '<div class="sheet-top"><button class="close" data-act="close">'+closeLabel+'</button>'+(top||'')+'</div>'
-    + '<div class="sheet-body"><div class="sheet-inner">'+body+'</div></div>'
+  const step = s.stepDir ? ' ' + s.stepDir : ''; s.stepDir = '';
+  const from = state.stack.length ? 'Назад' : (TABS.find(t => t.id === state.tab) || TABS[0]).label;
+  const close = push ? '<button class="close" data-act="close" aria-label="Назад, '+esc(from)+'">'+CHEVRON+esc(from)+'</button>' : '<button class="close" data-act="close">Закрыть</button>';
+  return (push ? '' : '<div class="sheet-dim'+enter+'"></div>')
+    + '<div class="sheet '+kind+' '+s.theme+enter+'" role="dialog" aria-modal="true" aria-label="'+esc(aria)+'">'
+    + '<div class="sheet-top">'+close+(top || '<span class="sheet-ttl" aria-hidden="true">'+esc(aria)+'</span>')+'</div>'
+    + '<div class="sheet-body"><div class="sheet-inner'+step+'">'+body+'</div></div>'
     + (foot ? '<div class="sheet-foot"><div class="sheet-foot-inner">'+foot+'</div></div>' : '')
     + '</div>';
 }
@@ -3555,7 +3739,8 @@ function renderSheet(keep){
     $sheet.innerHTML = frame(s, aria, '', body, foot);
     if (s.mode === 'time') drawLife();
     const b = $sheet.querySelector('.sheet-body'); if (b) b.scrollTop = top;
-    if (!keep) $sheet.querySelector('.close').focus();
+    syncScrolled();
+    if (!keep) $sheet.querySelector('.close').focus({ preventScroll:true });
     return;
   }
   const st = s.steps[s.i];
@@ -3620,7 +3805,11 @@ function toast(msg){
 const READER_ACTS = new Set(['ropen','rclose','rnext','rprev','rgoto','rtoc','rset','rpclose','rpsave','rpremove','rselword','rptheme','rpsize','rpfont','rplh','rpmargin','rpjust','rplang','rsplit','rpsplit','rpoff','rpflip']);
 async function onAct(b){
   const act = b.dataset.act, id = b.dataset.id;
-  if (act === 'tab'){ state.tab = id; state.confirmDel = null; renderMain(); window.scrollTo(0,0); return; }
+  if (act === 'tab'){
+    if (state.tab === id){ scrollTop(); return; } /* повторный тап по вкладке возвращает наверх, как в iOS */
+    keepScroll(); state.tab = id; state.confirmDel = null; renderMain.scrollY = NAV.scroll[viewKey()] || 0; renderMain(); return;
+  }
+  if (act === 'totop'){ scrollTop(); return; }
   if (act === 'flow') return startFlow(id);
   if (act === 'ex') return pushSheet({ mode:'detail', ex: EXMAP[id], theme:'t-page' });
   if (act === 'virtue') return pushSheet({ mode:'virtue', id, theme:'t-page' });
@@ -3661,7 +3850,7 @@ async function onAct(b){
     if (ds.confirmDel !== id){ ds.confirmDel = id; return afterDictChange(); }
     state.dict = state.dict.filter(x => x.id !== id); saveDict(); ds.open = null; ds.confirmDel = null; return afterDictChange();
   }
-  if (act === 'seg'){ const [t, k] = id.split(':'); state.sub[t] = k; lsSet(LS_SUB, state.sub); renderMain(); window.scrollTo(0, 0); return; }
+  if (act === 'seg'){ const [t, k] = id.split(':'); if (state.sub[t] === k) return; keepScroll(); state.sub[t] = k; lsSet(LS_SUB, state.sub); renderMain.scrollY = NAV.scroll[viewKey()] || 0; renderMain(); return; }
   if (act === 'copyerr'){ const ok = await copyText(id + '\n' + navigator.userAgent); toast(ok ? 'Ошибка скопирована, кинь ее в чат' : 'Не получилось скопировать'); return; }
   if (act === 'notequote') return openNote(noteSrcQuote(quoteOfDay()));
   if (act === 'noteex'){ const ex = EXMAP[id]; if (ex) openNote(noteSrcEx(ex)); return; }
@@ -3683,8 +3872,8 @@ async function onAct(b){
   }
   if (act === 'wordflip'){ state.wordShown = !state.wordShown; return renderMain(); }
   if (act === 'levelsall'){ state.showLevels = !state.showLevels; return renderMain(); }
-  if (act === 'gotoexp'){ state.tab = 'practice'; state.sub.practice = 'exp'; lsSet(LS_SUB, state.sub); renderMain(); window.scrollTo(0, 0); return; }
-  if (act === 'progress'){ state.tab = 'growth'; state.sub.growth = 'progress'; lsSet(LS_SUB, state.sub); renderMain(); window.scrollTo(0, 0); return; }
+  if (act === 'gotoexp'){ keepScroll(); state.tab = 'practice'; state.sub.practice = 'exp'; lsSet(LS_SUB, state.sub); renderMain.scrollY = 0; renderMain(); return; }
+  if (act === 'progress'){ keepScroll(); state.tab = 'growth'; state.sub.growth = 'progress'; lsSet(LS_SUB, state.sub); renderMain.scrollY = 0; renderMain(); return; }
   if (act === 'expnew') return pushSheet({ mode:'expnew', theme:'t-page', title:'', type:'avoid', target:7, why:'' });
   if (act === 'exppreset'){ const i = id.lastIndexOf('|'); state.sheet.title = id.slice(0, i); state.sheet.type = id.slice(i + 1); return renderSheet(true); }
   if (act === 'exptype'){ state.sheet.type = id; return renderSheet(true); }
@@ -3695,7 +3884,7 @@ async function onAct(b){
     const why = (((document.getElementById('exp-why') || {}).value) || sh.why || '').trim();
     const now = Date.now();
     state.exps.unshift({ id:'x' + now.toString(36) + Math.random().toString(36).slice(2, 5), title: title.slice(0, 60), type: sh.type === 'do' ? 'do' : 'avoid', target: sh.target || 0, why, fig: expFig({ fig: sh.fig, title, type: sh.type }).id, createdAt: now, startAt: now, lastFail: null, status:'active', days:{} });
-    saveExps(); closeAll(); state.tab = 'practice'; state.sub.practice = 'exp'; lsSet(LS_SUB, state.sub); renderMain(); window.scrollTo(0, 0); toast('Эксперимент начат. Срыв это не конец, а данные'); return;
+    saveExps(); closeAll(); keepScroll(); state.tab = 'practice'; state.sub.practice = 'exp'; lsSet(LS_SUB, state.sub); renderMain.scrollY = 0; renderMain(); toast('Эксперимент начат. Срыв это не конец, а данные'); return;
   }
   if (act === 'expopen') return pushSheet({ mode:'exp', theme:'t-page', id });
   if (act === 'wqnext'){ state.wq = (state.wq || 0) + 1; const b = document.getElementById('wq-box'); if (b) b.innerHTML = willQuoteHtml(willQuote(state.wq)); return; }
@@ -3782,8 +3971,8 @@ async function onAct(b){
   }
   if (act === 'begin') return startExercise(EXMAP[id]);
   if (act === 'close') return closeSheet();
-  if (act === 'next'){ state.sheet.i++; saveDraft(); return renderSheet(); }
-  if (act === 'prev'){ state.sheet.i--; saveDraft(); return renderSheet(); }
+  if (act === 'next'){ const s = state.sheet; if (!s || s.mode !== 'session' || s.i >= s.steps.length - 1) return; s.i++; s.stepDir = 'fwd'; saveDraft(); renderSheet(); return navSoon(); }
+  if (act === 'prev'){ const s = state.sheet; if (!s || s.mode !== 'session' || s.i <= 0) return; s.i--; s.stepDir = 'back'; saveDraft(); renderSheet(); return navSoon(); }
   if (act === 'save') return saveSession();
   if (act === 'vpick'){
     const st = state.sheet.steps[state.sheet.i];
@@ -3811,13 +4000,21 @@ async function onAct(b){
     toast('Принципы сохранены'); return renderMain();
   }
 }
-document.addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (b) onAct(b); });
+/* щелчок отдачи на переключателях (все, у чего есть aria-pressed) и на действиях, которые что-то сохраняют или отмечают */
+const HAPTIC_ACTS = new Set(['save', 'saverate', 'notesave', 'prsave', 'expmark', 'expfinish', 'expstart', 'rpsave', 'dwsave', 'tstart', 'tstop', 'homeup', 'homedown']);
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  if (b.hasAttribute('aria-pressed') || HAPTIC_ACTS.has(b.dataset.act)) haptic();
+  onAct(b);
+});
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && state.reader){ if (state.reader.panel) closeRPanel(); else closeReader(); return; }
   if (ev.key === 'Escape' && state.sheet) return closeSheet();
   if (ev.key === 'Enter' && ev.target && ev.target.id === 'sink-name'){ ev.preventDefault(); return onAct({ dataset:{ act:'sinkadd' } }); }
   const t = ev.target;
   if ((ev.key === 'Enter' || ev.key === ' ') && t && t.tagName && t.tagName.toLowerCase() === 'path' && t.dataset.act){ ev.preventDefault(); onAct(t); }
+  /* «Готово» на клавиатуре айфона у однострочного поля убирает клавиатуру, как в нативных формах */
+  if (ev.key === 'Enter' && !ev.isComposing && t && t.tagName === 'INPUT' && /^(text|search|)$/.test(t.getAttribute('type') || '')) t.blur();
 });
 document.addEventListener('input', ev => {
   const el = ev.target;
@@ -3913,9 +4110,23 @@ store.connect();
 startExpTicker();
 startLiveTicker();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !visitDays().includes(today())){ recordVisit(); renderMain(); } });
-if (hash === 'morning' || hash === 'evening') setTimeout(() => startFlow(hash), 50);
-if (hash === 'note' || hash === 'note-ex') setTimeout(() => {
-  openNote(hash === 'note' ? noteSrcQuote(quoteOfDay()) : noteSrcEx(todaysFocus() || exerciseOfDay()));
-  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-}, 50);
+function openHashFlow(h){
+  if (h === 'morning' || h === 'evening') return startFlow(h);
+  if (h === 'note' || h === 'note-ex'){
+    /* хэш убираем с текущей записи истории до открытия листа: иначе после «назад» и перезагрузки заметка откроется снова */
+    try { history.replaceState({ pk: NAV.sid, d: NAV.depth }, '', location.pathname + location.search); } catch (e) {}
+    openNote(h === 'note' ? noteSrcQuote(quoteOfDay()) : noteSrcEx(todaysFocus() || exerciseOfDay()));
+  }
+}
+if (['morning', 'evening', 'note', 'note-ex'].includes(hash)) setTimeout(() => openHashFlow(hash), 50);
+/* Ссылка с #morning, #exp и другими, открытая поверх уже запущенного приложения (быстрые ссылки на Android, виджет), не перезагружает страницу.
+   Раньше такой переход ничего не делал. */
+window.addEventListener('hashchange', () => {
+  const h = (location.hash || '').slice(1);
+  if (!h || !(HASH_MAP[h] || h === 'note' || h === 'note-ex')) return;
+  if (state.reader) closeReader();
+  if (state.sheet) closeAll();
+  if (HASH_MAP[h]){ keepScroll(); state.tab = HASH_MAP[h][0]; if (HASH_MAP[h][1]) state.sub[state.tab] = HASH_MAP[h][1]; renderMain.scrollY = 0; renderMain(); }
+  openHashFlow(h);
+});
 })();

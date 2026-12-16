@@ -36,7 +36,7 @@ async function backupSummary(){
 }
 
 const S = BIRTH ? null : await backupSummary();
-const birth = parseDate(BIRTH || (S && S.birth) || '');
+const birth = (d => d && d <= new Date() ? d : null)(parseDate(BIRTH || (S && S.birth) || '')); // дата в будущем, скорее опечатка: как в приложении, считаем, что ее нет
 const L = Math.max(40, Math.min(110, (S && !BIRTH && S.lifeYears) || LIFE));
 const wake = (S && S.wakeHours) || 16, wasteMin = (S && S.wasteAvg) || 0;
 
@@ -119,7 +119,7 @@ if (!birth){
   // текущий год по дням: 7 строк (дни недели) на 53 столбца, как календарь активности
   const yearDays = (x, yy, ww, hh) => {
     const y0 = new Date(now.getFullYear(), 0, 1), y1 = new Date(now.getFullYear() + 1, 0, 1);
-    const nDays = Math.round((y1 - y0) / 86400000), today = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - y0) / 86400000);
+    const nDays = Math.round((y1 - y0) / 86400000), today = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(now.getFullYear(), 0, 1)) / 86400000); // в UTC: летом местная полночь на час ближе к 1 января, и floor давал вчерашний день
     const off = (y0.getDay() + 6) % 7, colsN = Math.ceil((nDays + off) / 7), gapR = 0.22;
     const cell = Math.min(ww / (colsN + (colsN - 1) * gapR), hh / (7 + 6 * gapR)), gap = cell * gapR;
     const gx = x + (ww - (colsN * cell + (colsN - 1) * gap)) / 2;

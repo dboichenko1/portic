@@ -1425,7 +1425,7 @@ function renderReader(frac){
   const pct = meta ? bookProgress(meta) : 0;
   $reader.innerHTML = '<div class="reader" role="dialog" aria-modal="true" aria-label="' + esc(book.title) + '">'
     + panes
-    + '<div class="rbar rtop"><button class="rbtn" data-act="rclose">‹ Библиотека</button><span class="rtitle">' + esc(book.title) + '</span>'
+    + '<div class="rbar rtop"><button class="rbtn rback" data-act="rclose" aria-label="Назад, Библиотека">' + CHEVRON + 'Библиотека</button><span class="rtitle">' + esc(book.title) + '</span>'
     + (pair ? '<button class="rbtn" data-act="rsplit" aria-label="Параллельный текст" aria-pressed="' + !!R.split + '">' + rIconSplit() + '</button>' : '')
     + '<button class="rbtn" data-act="rtoc" aria-label="Оглавление">' + rIcon('toc') + '</button><button class="rbtn" data-act="rset" aria-label="Настройки текста" style="font-family:Georgia,serif;font-size:18px">Аа</button></div>'
     + '<div class="rbar rbottom"><div class="rinfo"><span>' + esc(ch.title) + '</span><span id="rpct">' + pct + '%</span></div><div class="rprog"><i id="rprogbar" style="width:' + pct + '%"></i></div></div>'
@@ -1485,6 +1485,7 @@ function gotoChapter(i){
   R.panel = null; R.bars = true;
   const meta = curMeta(); if (meta){ meta.pos = { ch: R.ch, frac: 0 }; saveBooks(); }
   renderReader(0);
+  navSoon(); /* панель оглавления закрылась: ее запись в истории убираем, иначе первое «назад» ничего не сделает */
 }
 
 /* highlights: tapped word and saved words */
@@ -3222,19 +3223,31 @@ function navBack(){
   if (R && R.panel) return closeRPanel();
   if (R) return closeReader();
   const sh = state.sheet; if (!sh) return;
-  if (sh.mode === 'session' && sh.i > 0){ sh.i--; sh.stepDir = 'back'; saveDraft(); return renderSheet(); }
+  /* после системного жеста «назад» на айфоне шаг показываем сразу: жест уже проиграл свою анимацию */
+  if (sh.mode === 'session' && sh.i > 0){ sh.i--; sh.stepDir = animOk() ? 'back' : ''; saveDraft(); return renderSheet(); }
   closeSheet();
 }
 window.addEventListener('popstate', ev => {
   const st = ev.state, to = st && st.pk === NAV.sid ? Math.max(0, Number(st.d) || 0) : 0;
-  if (NAV.busy){ NAV.busy = false; clearTimeout(NAV.busyT); NAV.depth = to; navSoon(); return; }
+  if (NAV.busy){
+    NAV.busy = false; clearTimeout(NAV.busyT); NAV.depth = to;
+    if (NAV.rewindUrl){ try { history.replaceState({ pk: NAV.sid, d: 0 }, '', NAV.rewindUrl); } catch (e) {} NAV.rewindUrl = ''; } /* перемотка после ссылки на вкладку: адрес с хэшем остается, как при запуске по ней */
+    else if (st && st.pk && st.pk !== NAV.sid){ try { history.replaceState({ pk: NAV.sid, d: 0 }, ''); } catch (e) {} } /* перемотка после перезагрузки дошла до базовой записи прошлого запуска */
+    navSoon(); return;
+  }
+  NAV.hashFrom = st ? 0 : NAV.depth; /* запись без state это переход по хэшу: за ней в истории остались записи открытых экранов */
   NAV.depth = to;
   NAV.instant = IOS;
   try { let guard = 60; while (navDepth() > to && guard-- > 0) navBack(); } finally { NAV.instant = false; }
   navSoon(); /* если ушли «вперед» на запись закрытого экрана, navSync вернет историю к текущему стеку */
 });
 try { history.scrollRestoration = 'manual'; } catch (e) {}
-try { history.replaceState({ pk: NAV.sid, d: 0 }, ''); } catch (e) {}
+try {
+  /* после перезагрузки с открытыми экранами текущая запись это dN прошлого запуска: перематываем к его базовой записи, иначе N нажатий «назад» ничего не сделают */
+  const st0 = history.state, k0 = st0 && st0.pk && st0.pk !== NAV.sid ? Math.max(0, Number(st0.d) || 0) : 0;
+  if (k0 > 0){ NAV.busy = true; NAV.busyT = setTimeout(() => { NAV.busy = false; navSync(); }, 1000); history.go(-k0); }
+  else history.replaceState({ pk: NAV.sid, d: 0 }, '');
+} catch (e) { NAV.busy = false; }
 
 /* Клавиатура на айфоне не меняет размер страницы, а накрывает ее. По visualViewport узнаем высоту клавиатуры
    и поднимаем низ листа, панели читалки и тост на эту высоту, чтобы поле и кнопка «Дальше» оставались видны. */
@@ -3590,6 +3603,8 @@ function pushSheet(sh){
     sh.under = ghostSheet($under, false); /* прежний лист остается под новым, пока тот открыт */
   }
   sh.entered = false;
+  /* первая деталь въезжает поверх главного экрана: он уходит влево и темнеет (класс снимает closeAll) */
+  if (!state.sheet && sheetKind(sh) === 'push' && animOk()) document.documentElement.classList.add('pushed');
   state.sheet = sh;
   renderSheet();
   navSoon();
@@ -3619,8 +3634,15 @@ function clearDraft(){
 }
 function closeAll(){
   leaveSheet();
+  unpush();
   state.sheet = null; state.stack = []; $sheet.innerHTML = ''; $under.innerHTML = ''; document.body.style.overflow = state.reader ? 'hidden' : '';
   navSoon();
+}
+function unpush(){
+  const root = document.documentElement; if (!root.classList.contains('pushed')) return;
+  /* после системного жеста «назад» экран возвращается сразу, без второй анимации поверх жеста */
+  if (animOk()){ root.classList.remove('pushed'); return; }
+  root.classList.add('push-instant'); root.classList.remove('pushed'); void root.offsetWidth; root.classList.remove('push-instant');
 }
 function closeSheet(){
   const cur = state.sheet;
@@ -3796,6 +3818,8 @@ function renderSheet(keep){
     if (s.mode === 'time') drawLife();
     const b = $sheet.querySelector('.sheet-body'); if (b) b.scrollTop = top;
     syncScrolled();
+    /* заголовок в полосе не должен заходить на кнопку «назад»: --cw это ширина кнопки с отступом, CSS ограничивает по ней ширину заголовка */
+    const cl = $sheet.querySelector('.sheet-top .close'); if (cl) cl.parentNode.style.setProperty('--cw', (cl.offsetLeft + cl.offsetWidth + 8) + 'px');
     if (!keep) $sheet.querySelector('.close').focus({ preventScroll:true });
     return;
   }
@@ -4183,7 +4207,14 @@ if (['morning', 'evening', 'note', 'note-ex'].includes(hash)) setTimeout(() => o
    Раньше такой переход ничего не делал. */
 window.addEventListener('hashchange', () => {
   const h = (location.hash || '').slice(1);
+  const k = NAV.hashFrom || 0; NAV.hashFrom = 0;
   if (!h || !(HASH_MAP[h] || h === 'note' || h === 'note-ex')) return;
+  if (k > 0){
+    /* возвращаемся к базовой записи, чтобы записи закрытых экранов не остались в истории; новые экраны лягут поверх нее */
+    NAV.rewindUrl = ['morning', 'evening', 'note', 'note-ex'].includes(h) ? '' : location.pathname + location.search + location.hash;
+    NAV.busy = true; clearTimeout(NAV.busyT); NAV.busyT = setTimeout(() => { NAV.busy = false; navSync(); }, 1000);
+    try { history.go(-(k + 1)); } catch (e) { NAV.busy = false; }
+  }
   if (state.reader) closeReader();
   if (state.sheet) closeAll();
   if (HASH_MAP[h]){ keepScroll(); state.tab = HASH_MAP[h][0]; if (HASH_MAP[h][1]) state.sub[state.tab] = HASH_MAP[h][1]; renderMain.scrollY = 0; renderMain(); }

@@ -3041,7 +3041,9 @@ function qBestWindow(qs, text, maxLen){
   }
   return sents.slice(lo, hi + 1).join(' ');
 }
-function qParas(html){ const d = document.createElement('div'); d.innerHTML = html; return [...d.querySelectorAll('p')].map(p => p.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean); }
+/* разбор главы через innerHTML дорогой, а qLocate зовется на каждую цитату: на время одного сопоставления держим абзацы в памяти, чистим в finally */
+const qParaCache = new Map();
+function qParas(html){ if (qParaCache.has(html)) return qParaCache.get(html); const d = document.createElement('div'); d.innerHTML = html; const r = [...d.querySelectorAll('p')].map(p => p.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean); qParaCache.set(html, r); return r; }
 const ROMAN = n => { const m = [[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; let s = ''; for (const [v, r] of m){ while (n >= v){ s += r; n -= v; } } return s; };
 const ORD = ['', 'перв', 'втор', 'трет', 'четв', 'пят', 'шест', 'седьм', 'восьм', 'девят', 'десят', 'одиннадцат', 'двенадцат'];
 function qRefNums(r){ const m = /(\d+)(?:[.,](\d+))?/.exec(String(r).replace(/^[^,]*,\s*/, '')); return m ? [Number(m[1]), m[2] ? Number(m[2]) : null] : [null, null]; }
@@ -3089,7 +3091,8 @@ function qLocate(book, auth, q){
   }
   if (!cand && auth === 'seneca' && a && /луцил/i.test(q.r)){
     /* письма: «Письмо XCI» как заголовок главы или строка текста; берем текст до следующего письма */
-    const lat = t => t.replace(/[ХхХ]/g, 'X').replace(/[Іі]/g, 'I').replace(/[Сс]/g, 'C');
+    /* кириллицу в латиницу переводим только в номере после «письмо»: иначе «с» в самом слове «письмо» становится латинской C и заголовок не находится. Флаг g: в PDF колонтитул и «Письмо I» бывают склеены в один абзац */
+    const lat = t => t.replace(/(письмо\s+)(\S+)/gi, (m, w, n) => w + n.replace(/[Хх]/g, 'X').replace(/[Іі]/g, 'I').replace(/[Сс]/g, 'C'));
     const head = new RegExp('^письмо\\s+' + ROMAN(a) + '(\\s|$|\\.)', 'i'), anyHead = /^письмо\s+[IVXLC]+(\s|$|\.)/i;
     const flat = [];
     chapters.forEach(c => { flat.push({ t: lat(c.title || ''), title: true }); qParas(c.html).forEach(x => flat.push({ t: x, title: false })); });
@@ -3108,7 +3111,8 @@ function qLocate(book, auth, q){
     if (best && best.sc >= 0.5) cand = best.w;
   }
   if (!cand) return null;
-  cand = qBestWindow(qs, cand.replace(/^§\s*\d+\.?\s*/, '').replace(/\(\d{1,3}\)\s*/g, '').replace(/([.,;:!?»…])\d{1,3}(?=\s|$)/g, '$1'), 420).replace(/^\[?[«"“]+|[»"”]+\]?$/g, '').trim();
+  /* сноска PDF в том же абзаце: «…здоров.1 1 Ср. Гесиод…», отрезаем от метки с повтором номера до конца абзаца */
+  cand = qBestWindow(qs, cand.replace(/([.!?…»])(\d{1,3})\s+\2\s.*$/, '$1').replace(/^§\s*\d+\.?\s*/, '').replace(/\(\d{1,3}\)\s*/g, '').replace(/([.,;:!?»…])\d{1,3}(?=\s|$)/g, '$1'), 420).replace(/^\[?[«"“]+|[»"”]+\]?$/g, '').trim();
   return cand.length >= 12 ? cand : null;
 }
 function qShow(q){
@@ -3121,11 +3125,14 @@ function allQuotes(){
   EX.forEach(e => add(e.quote)); EXTRA_QUOTES.forEach(add); DOCTRINES.forEach(d => add(d.quote)); HARBORS.forEach(h => add(h.quote));
   return out;
 }
-function qBooksFor(){ const res = {}; QAUTH.forEach(a => { res[a.key] = state.books.filter(b => a.book.test((b.title || '') + ' ' + (b.author || ''))).map(b => b.id); }); return res; }
+/* русские издания раньше английских: иначе свежедобавленный английский текст (state.books растет с начала) подменяет привычный перевод */
+function qBooksFor(){ const res = {}; QAUTH.forEach(a => { res[a.key] = state.books.filter(b => a.book.test((b.title || '') + ' ' + (b.author || ''))).sort((x, y) => (x.lang === 'en') - (y.lang === 'en')).map(b => b.id); }); return res; }
 let qBusy = false, qAgain = false;
 async function refreshBookQuotes(force){
   if (qBusy){ qAgain = true; return; } const byAuth = qBooksFor();
-  const sig = JSON.stringify(byAuth);
+  /* в подписи и книги, и сами цитаты: после обновления с новыми или переписанными цитатами сопоставление должно пройти заново. Поменял логику qLocate без правки цитат: поменяй и затравку хеша */
+  let qh = 7; for (const q of allQuotes()) for (const c of q.t + q.r) qh = (qh * 31 + c.charCodeAt(0)) | 0;
+  const sig = JSON.stringify(byAuth) + ':' + qh;
   if (!force && state.qsrc && state.qsrc.sig === sig) return;
   const ids = [...new Set(Object.values(byAuth).flat())];
   if (!ids.length){ state.qsrc = { sig, map:{} }; lsSet(LS_QSRC, state.qsrc); return; }
@@ -3142,10 +3149,11 @@ async function refreshBookQuotes(force){
         if (t){ map[q.t] = { t, b: bk.title || 'твое издание' }; found++; break; }
         await new Promise(r => setTimeout(r, 0));
       }
+      await new Promise(r => setTimeout(r, 0)); /* отдаем поток и между цитатами, иначе на большой книге интерфейс замирает на секунды */
     }
     state.qsrc = { sig, map, found, at: Date.now() }; lsSet(LS_QSRC, state.qsrc);
     renderMain();
-  } finally { qBusy = false; if (qAgain){ qAgain = false; setTimeout(() => refreshBookQuotes(true), 0); } }
+  } finally { qParaCache.clear(); qBusy = false; if (qAgain){ qAgain = false; setTimeout(() => refreshBookQuotes(true), 0); } }
 }
 
 /* ---------- render: main ---------- */
@@ -4166,7 +4174,8 @@ function openHashFlow(h){
   if (h === 'note' || h === 'note-ex'){
     /* хэш убираем с текущей записи истории до открытия листа: иначе после «назад» и перезагрузки заметка откроется снова */
     try { history.replaceState({ pk: NAV.sid, d: NAV.depth }, '', location.pathname + location.search); } catch (e) {}
-    openNote(h === 'note' ? noteSrcQuote(quoteOfDay()) : noteSrcEx(todaysFocus() || exerciseOfDay()));
+    /* #note-ex ведет из виджетов, а они показывают упражнение дня, не утренний фокус: заметка должна быть о том же упражнении */
+    openNote(h === 'note' ? noteSrcQuote(quoteOfDay()) : noteSrcEx(exerciseOfDay()));
   }
 }
 if (['morning', 'evening', 'note', 'note-ex'].includes(hash)) setTimeout(() => openHashFlow(hash), 50);

@@ -3554,7 +3554,8 @@ async function importFile(file){
     state.time = Object.assign({}, TIME_DEFAULT, state.time, t, { sinks: (Array.isArray(t.sinks) && t.sinks.length) ? t.sinks : state.time.sinks, log, birth: t.birth || state.time.birth, running: state.time.running });
     saveTime();
   }
-  if (sanitizeState()) saveExps(); /* импорт проходит ту же проверку, что и запуск: битые эксперименты из файла не должны ронять экран */
+  /* импорт проходит ту же проверку, что и запуск: битые эксперименты и учет времени из файла не должны ронять экран; сохраняем все исправленное, иначе вторая проверка ниже уже ничего не найдет */
+  if (sanitizeState()){ saveBooks(); saveDict(); saveExps(); lsSet(LS_TIME, state.time); }
   const merged = Array.from(map.values()).sort((a, b) => b.createdAt - a.createdAt);
   if (store.mode === 'db'){ for (const e of merged) if (!state.entries.some(x => x.id === e.id)) await store.add(e); }
   else { state.entries = merged; lsSet(LS_ENTRIES, state.entries); }

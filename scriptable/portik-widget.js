@@ -17,14 +17,15 @@
 // Экран блокировки: те же параметры работают в виджетах Scriptable на экране блокировки.
 //   прямоугольный: текст в 2-3 строки; круглый: кольцо прогресса (life, memento, level, exp, today);
 //   строка над часами: одна фраза.
-const SITE_RAW = 'https://ник.github.io/portic/'; // впиши адрес своего Портика
-/* берем только адрес сайта: без ?параметров, #якоря и имени файла вроде w.html или index.html */
-const SITE = SITE_RAW.trim().replace(/[?#].*$/, '').replace(/\/[^\/]*\.[a-z0-9]+$/i, '').replace(/\/+$/, '') + '/';
+const SITE_RAW = 'https://dboichenko1.github.io/portic/'; // адрес твоего Портика: если сайт у тебя свой, впиши его
+/* берем только адрес сайта: без ?параметров, #якоря и имени страницы вроде w.html или index.html; точку в имени хоста или папки (ivan.github.io, portik.v2) не трогаем */
+const SITE = SITE_RAW.trim().replace(/[?#].*$/, '').replace(/(\/\/[^\/]+\/(?:[^\/]*\/)*)[^\/]*\.html?$/i, '$1').replace(/\/+$/, '') + '/';
 const VERSION = 'виджет v11';
 
 const param = (args.widgetParameter || 'quote').trim();
-const parts = param.split(':');
-const kind = parts[0] || 'quote';
+/* iOS пишет первое слово с заглавной и оставляет пробелы после двоеточия: Quote и life: 1996-03-14 значат то же самое */
+const parts = param.split(':').map(s => s.trim());
+const kind = (parts[0] || 'quote').toLowerCase();
 const fam = config.widgetFamily || 'medium';
 
 const bg = Color.dynamic(new Color('#F5F5F2'), new Color('#000000'));
@@ -65,7 +66,7 @@ async function fetchText(url){
 async function loadData(){
   const fm = FileManager.local();
   const path = fm.joinPath(fm.documentsDirectory(), 'portik-w.json');
-  if (/ник|nick|USERNAME/i.test(SITE)){ LAST_ERR = 'в SITE остался шаблон, впиши свой адрес'; }
+  if (/\/\/(ник|nick|USERNAME)\./i.test(SITE)){ /* только сам шаблон: адрес вроде nickolay.github.io настоящий */ LAST_ERR = 'в SITE остался шаблон, впиши свой адрес'; }
   else {
     try {
       const d = JSON.parse(await fetchText(SITE + 'w.json'));
@@ -75,7 +76,7 @@ async function loadData(){
     try {
       const html = await fetchText(SITE + 'w.js');
       const m = /const D = (\{[\s\S]*?\});\n/.exec(html);
-      if (m){ const d = JSON.parse(m[1]); if (d && d.quotes && d.exs){ fm.writeString(path, JSON.stringify(d)); return d; } }
+      if (m){ const d = JSON.parse(m[1]); if (d && d.quotes && d.exs){ /* в w.js только цитаты и упражнения: полный кэш из w.json не затираем и берем его */ try { const c = JSON.parse(fm.readString(path)); if (c && c.virtues && c.doctrines && c.harbors) return c; } catch (e) {} fm.writeString(path, JSON.stringify(d)); return d; } }
       LAST_ERR += '; w.js без данных';
     } catch (e) { LAST_ERR += '; w.js: ' + String(e.message || e); }
   }
@@ -125,23 +126,26 @@ function bar(frac, color){
   ctx.setFillColor(color || accent); ctx.fillRect(new Rect(0, 0, Math.max(2, Math.round(W * Math.max(0, Math.min(1, frac)))), H));
   const img = w.addImage(ctx.getImage()); img.leftAlignImage();
 }
-function stale(d){ const k = d && d.exportedAt ? String(d.exportedAt).slice(0, 10) : ''; return k && k !== todayKey() ? ' по копии от ' + k.slice(8, 10) + '.' + k.slice(5, 7) : ''; }
+/* exportedAt в UTC (toISOString), а todayKey местный: сравниваем местные даты, иначе копия за сегодня ночью к востоку от Гринвича выглядит вчерашней */
+function stale(d){ const x = new Date(d && d.exportedAt || NaN), k = isNaN(x) ? '' : x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); return k && k !== todayKey() ? ' по копии от ' + k.slice(8, 10) + '.' + k.slice(5, 7) : ''; }
 
 const dataKinds = ['quote', 'exercise', 'virtue', 'doctrine', 'harbor'];
 /* если в копии Портика есть цитаты по твоему изданию, цитата дня берется оттуда */
 function swapEdition(q, map){ const c = map && map[q.t.slice(0, 60)]; return c ? { t: c.t, r: q.r + ' (' + c.b + ')' } : q; }
 async function ownEdition(q){ try { const B = await loadBackup(); return B && B.summary && B.summary.qsrc ? swapEdition(q, B.summary.qsrc) : q; } catch (e) { return q; } }
+/* данные могли прийти урезанными (из w.js или старого кэша): граней, учений и пристаней в них может не быть */
+function hasKind(D){ const k = { virtue: 'virtues', doctrine: 'doctrines', harbor: 'harbors' }[kind]; return !!D && (!k || !!(D[k] && D[k].length)); }
 const backupKinds = ['level', 'exp', 'today', 'word', 'principle', 'fig'];
 const ACC = /^accessory/.test(fam);
 
 /* ---------- экран блокировки ---------- */
 function lifeNums(){
-  const b = parseDate(parts[1]); if (!b) return null;
+  const b = parseDate(parts[1]); if (!b || b > new Date()) return null; // дата в будущем, скорее опечатка: как в приложении, считаем, что ее нет
   const L = Math.max(40, Math.min(110, Number(parts[2]) || 80));
   const now = new Date(); const ageDays = (now - b) / 86400000, ageYears = ageDays / 365.25;
   let y = now.getFullYear() - b.getFullYear(), m = now.getMonth() - b.getMonth(); if (now.getDate() < b.getDate()) m--; if (m < 0){ y--; m += 12; }
   const total = L * 52, lived = Math.min(total, Math.floor(ageYears * 52));
-  return { y, m, L, ageDays: Math.floor(ageDays), total, lived, rem: total - lived, frac: lived / total };
+  return { y, m, L, ageDays: Math.floor(ageDays), total, lived, rem: total - lived, frac: lived / total }; // целые дни, как в приложении и portik-life.js: fmtNum округлял бы после полудня вверх
 }
 function initials(t){ return String(t || '').replace(/[«»"“”.,:]/g, '').trim().slice(0, 1).toUpperCase() || '·'; }
 function accModel(kind, D, B){
@@ -182,7 +186,8 @@ function accModel(kind, D, B){
 const EXP_MILES = [1, 3, 7, 14, 21, 30, 45, 60, 90, 120, 150, 180, 240, 300, 365];
 function expFrac(e){
   const d = e.type === 'avoid' ? Math.max(0, (Date.now() - e.anchor) / 86400000) : e.streak;
-  if (e.target) return Math.min(1, (e.type === 'avoid' ? Math.max(e.okDays, d) : e.okDays) / e.target);
+  /* как expProgress в приложении: целые дни; okDays заморожен на момент копии, поэтому для отказа добавляем дни, прошедшие с okAt */
+  if (e.target){ const di = t => { const x = new Date(t); return Math.floor(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 86400000); }; return Math.min(1, (e.type === 'avoid' ? Math.max(e.okDays + (e.okAt ? di(Date.now()) - di(e.okAt) : 0), Math.floor(d)) : e.okDays) / e.target); }
   let prev = 0, next = 0;
   for (const m of EXP_MILES){ if (d < m){ next = m; break; } prev = m; }
   if (!next){ prev = Math.floor(d / 365) * 365; next = prev + 365; }
@@ -365,12 +370,12 @@ function renderAcc(m){
 }
 
 if (ACC){
-  const D = dataKinds.includes(kind) ? await loadData() : null;
+  let D = dataKinds.includes(kind) ? await loadData() : null; if (!hasKind(D)) D = null;
   const B = (backupKinds.includes(kind) || kind === 'quote') ? await loadBackup() : null;
   renderAcc(accModel(kind, D, B));
 } else if (dataKinds.includes(kind)){
   const D = await loadData();
-  if (!D){ noData('Не удалось взять данные с сайта'); }
+  if (!hasKind(D)){ noData('Не удалось взять данные с сайта'); }
   else if (kind === 'quote'){
     let q = D.quotes[dailyPick(D.quotes.length, dayIdx(), 7)];
     q = await ownEdition(q);

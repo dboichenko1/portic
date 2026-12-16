@@ -24,7 +24,7 @@ async function backupSummary(){
 }
 
 const S = (BIRTH && LIFE && WASTE_MIN >= 0) ? null : await backupSummary();
-const birth = parseDate(BIRTH || (S && S.birth) || '');
+const birth = (d => d && d <= new Date() ? d : null)(parseDate(BIRTH || (S && S.birth) || '')); // дата в будущем, скорее опечатка: как в приложении, считаем, что ее нет
 const L = Math.max(40, Math.min(110, LIFE || (S && S.lifeYears) || 80));
 const wake = (S && S.wakeHours) || 16;
 const wasteMin = WASTE_MIN >= 0 ? WASTE_MIN : ((S && S.wasteAvg) || 0);
@@ -59,12 +59,13 @@ if (!birth){
   const realH = L * cell + (L - 1) * gap + Math.floor((L - 1) / 10) * decade * cell;
   const y0 = top + W * 0.17 + (gridH - realH) / 2;
 
+  // шапка шириной до правого поля экрана, а не сетки: на экранах 16:9 с длинным горизонтом сетка узкая, а шрифт зависит от W
   ctx.setTextColor(ink); ctx.setTextAlignedLeft();
   ctx.setFont(Font.semiboldSystemFont(Math.round(W / 17)));
-  ctx.drawTextInRect(y + ' ' + plural(y, 'год', 'года', 'лет') + (mo ? ' и ' + mo + ' мес.' : ''), new Rect(x0, top, realW, W / 13));
+  ctx.drawTextInRect(y + ' ' + plural(y, 'год', 'года', 'лет') + (mo ? ' и ' + mo + ' мес.' : ''), new Rect(x0, top, W - x0 - side, W / 13));
   ctx.setTextColor(soft); ctx.setFont(Font.systemFont(Math.round(W / 33)));
-  ctx.drawTextInRect('прожито ' + fmtNum(lived) + ' из ' + fmtNum(total) + ' недель', new Rect(x0, top + W / 13, realW, W / 22));
-  ctx.drawTextInRect('впереди ' + fmtNum(rem) + (lost ? ', на пустое ' + fmtNum(lost) : ''), new Rect(x0, top + W / 13 + W / 22, realW, W / 22));
+  ctx.drawTextInRect('прожито ' + fmtNum(lived) + ' из ' + fmtNum(total) + ' недель', new Rect(x0, top + W / 13, W - x0 - side, W / 22));
+  ctx.drawTextInRect('впереди ' + fmtNum(rem) + (lost ? ', на пустое ' + fmtNum(lost) : ''), new Rect(x0, top + W / 13 + W / 22, W - x0 - side, W / 22));
 
   for (let i = 0; i < total; i++){
     const r = Math.floor(i / 52), c = i % 52;
